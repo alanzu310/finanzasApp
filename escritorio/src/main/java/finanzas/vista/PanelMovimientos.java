@@ -1,6 +1,7 @@
 package finanzas.vista;
 
 import finanzas.datos.DatosFinanzas;
+import finanzas.modelo.Factura;
 import finanzas.modelo.Movimiento;
 import finanzas.modelo.Tipo;
 import finanzas.util.Formato;
@@ -8,6 +9,8 @@ import finanzas.util.Formato;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -18,7 +21,8 @@ import java.util.List;
 public class PanelMovimientos extends PanelBase {
     private static final String TODOS = "Todos";
 
-    private final DefaultTableModel modelo = Tablas.soloLectura("Fecha", "Tipo", "Categoría", "Descripción", "Monto");
+    private final DefaultTableModel modelo =
+            Tablas.soloLectura("Fecha", "Tipo", "Categoría", "Descripción", "Monto", "Factura");
     private final JTable tabla = new JTable(modelo);
     private final JComboBox<Tipo> tipoCb = new JComboBox<>(Tipo.values());
     private final JComboBox<String> categoriaCb = new JComboBox<>();
@@ -37,6 +41,16 @@ public class PanelMovimientos extends PanelBase {
         norte.add(crearFiltros());
         add(norte, BorderLayout.NORTH);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
+        tabla.setToolTipText("Doble clic en un gasto para ver su factura y el detalle de lo que compraste");
+        tabla.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                int fila = tabla.rowAtPoint(e.getPoint());
+                if (e.getClickCount() == 2 && fila >= 0 && fila < visibles.size()) {
+                    Movimiento m = visibles.get(fila);
+                    EditorFactura.ver(PanelMovimientos.this, datos.getFactura(m.id()), m.monto());
+                }
+            }
+        });
         add(crearZonaInferior(), BorderLayout.SOUTH);
     }
 
@@ -46,6 +60,7 @@ public class PanelMovimientos extends PanelBase {
         JTextField fecha = new JTextField(LocalDate.now().toString(), 8);
         JTextField detalle = new JTextField(12);
         JTextField monto = new JTextField(7);
+        EditorFactura.Boton factura = new EditorFactura.Boton(monto);
         JButton agregar = new JButton("Agregar");
         categoriaCb.setPrototypeDisplayValue("Transporte    ");
 
@@ -55,10 +70,17 @@ public class PanelMovimientos extends PanelBase {
         form.add(new JLabel("Categoría:")); form.add(categoriaCb);
         form.add(new JLabel("Detalle:")); form.add(detalle);
         form.add(new JLabel("Monto:")); form.add(monto);
+        form.add(factura);
         form.add(agregar);
 
-        tipoCb.addActionListener(e -> recargarCategorias());
-        agregar.addActionListener(e -> agregarMovimiento(fecha, detalle, monto));
+        tipoCb.addActionListener(e -> {
+            recargarCategorias();
+            boolean esGasto = tipoCb.getSelectedItem() == Tipo.GASTO;   // la factura es solo para gastos
+            if (!esGasto) factura.limpiar(monto);
+            factura.setEnabled(esGasto);
+        });
+        factura.setEnabled(tipoCb.getSelectedItem() == Tipo.GASTO);
+        agregar.addActionListener(e -> agregarMovimiento(fecha, detalle, monto, factura));
         return form;
     }
 
@@ -97,7 +119,7 @@ public class PanelMovimientos extends PanelBase {
 
     // ---------- Acciones ----------
 
-    private void agregarMovimiento(JTextField fecha, JTextField detalle, JTextField monto) {
+    private void agregarMovimiento(JTextField fecha, JTextField detalle, JTextField monto, EditorFactura.Boton factura) {
         String categoria = (String) categoriaCb.getSelectedItem();
         if (categoria == null) {
             Dialogos.aviso(this, "Primero añade una categoría de este tipo en la pestaña «Categorías».");
@@ -114,8 +136,10 @@ public class PanelMovimientos extends PanelBase {
             return;
         }
         datos.agregarMovimiento(nuevo);
+        if (nuevo.tipo() == Tipo.GASTO) datos.setFactura(nuevo.id(), factura.getFactura());
         detalle.setText("");
         monto.setText("");
+        factura.limpiar(monto);
         alCambiarDatos.run();
     }
 
@@ -171,7 +195,9 @@ public class PanelMovimientos extends PanelBase {
         modelo.setRowCount(0);
         double ingresos = 0, gastos = 0;
         for (Movimiento m : visibles) {
-            modelo.addRow(new Object[]{m.fecha(), m.tipo(), m.categoria(), m.descripcion(), Formato.dinero(m.monto())});
+            Factura f = datos.getFactura(m.id());
+            modelo.addRow(new Object[]{m.fecha(), m.tipo(), m.categoria(), m.descripcion(), Formato.dinero(m.monto()),
+                    f == null ? "" : f.resumen()});
             if (m.tipo() == Tipo.INGRESO) ingresos += m.monto(); else gastos += m.monto();
         }
         double balance = ingresos - gastos;

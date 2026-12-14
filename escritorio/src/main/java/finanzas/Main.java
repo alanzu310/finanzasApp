@@ -25,6 +25,7 @@ public final class Main {
             if (dañadas > 0)
                 Dialogos.aviso(null, "Se ignoraron " + dañadas + " línea(s) dañada(s) al cargar los datos.\n"
                         + "Se guardó una copia del archivo original con extensión .bak en " + almacen.getDirectorio());
+            almacen.guardar(datos);   // fija los ids que se asignaron a datos de versiones anteriores
         } catch (IOException e) {
             Dialogos.aviso(null, "No se pudieron leer los datos: " + e.getMessage()
                     + "\nLa aplicación se cerrará para no sobrescribir tu información.");

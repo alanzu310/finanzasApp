@@ -8,10 +8,16 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.YearMonth;
 
 import finanzas.datos.AlmacenCsv;
+import finanzas.datos.CopiaDatos;
 import finanzas.datos.DatosFinanzas;
+import finanzas.servicio.CombinadorDatos;
 
 /**
  * Guarda los datos mientras la app está abierta (sobrevive a rotaciones de pantalla) y los persiste en CSV.
@@ -40,6 +46,13 @@ public class FinanzasViewModel extends AndroidViewModel {
             aviso = "No se pudieron leer los datos: " + e.getMessage()
                     + "\nLa aplicación se cerrará para no sobrescribir tu información.";
         }
+        if (!errorGrave) {
+            try {
+                almacen.guardar(datos);   // fija los ids que se asignaron a datos de versiones anteriores
+            } catch (IOException e) {
+                aviso = "No se pudo guardar: " + e.getMessage();
+            }
+        }
     }
 
     public DatosFinanzas getDatos() { return datos; }
@@ -58,6 +71,45 @@ public class FinanzasViewModel extends AndroidViewModel {
     }
 
     public boolean esErrorGrave() { return errorGrave; }
+
+    // ----- Copias para pasar los datos entre equipos -----
+
+    private Path carpetaRespaldos() { return almacen.getDirectorio().resolve("respaldos"); }
+
+    public void exportar(OutputStream salida) throws IOException {
+        CopiaDatos.exportar(datos, salida);
+    }
+
+    /**
+     * Guarda un respaldo de los datos actuales y luego combina o reemplaza con los importados.
+     *
+     * @return mensaje para mostrar con el resultado
+     */
+    public String importar(DatosFinanzas importados, boolean combinar) throws IOException {
+        if (errorGrave) throw new IOException("Los datos actuales no se pudieron leer.");
+        CopiaDatos.guardarRespaldo(datos, carpetaRespaldos());   // si falla, no se importa nada
+        String mensaje;
+        if (combinar) {
+            mensaje = CombinadorDatos.combinar(datos, importados).descripcion();
+        } else {
+            datos.reemplazarCon(importados);
+            mensaje = "Tus datos se reemplazaron por los de la copia.";
+        }
+        cambiaron();
+        return mensaje;
+    }
+
+    /** El respaldo guardado antes de la última importación, o null si no hay. */
+    public Path ultimoRespaldo() throws IOException {
+        return CopiaDatos.ultimoRespaldo(carpetaRespaldos());
+    }
+
+    /** Vuelve a los datos del respaldo y lo borra (así, si se repite, se deshace la importación anterior). */
+    public void deshacerImportacion(Path respaldo) throws IOException {
+        datos.reemplazarCon(CopiaDatos.leer(respaldo));
+        cambiaron();
+        Files.deleteIfExists(respaldo);
+    }
 
     /** Se llama cada vez que una pantalla modifica los datos: guarda y avisa a todas las pantallas. */
     public void cambiaron() {

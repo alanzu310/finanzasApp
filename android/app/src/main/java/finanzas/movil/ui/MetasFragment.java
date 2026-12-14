@@ -2,6 +2,7 @@ package finanzas.movil.ui;
 
 import android.widget.EditText;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,7 +57,7 @@ public class MetasFragment extends ListaFragment {
         final EditText monto = f.texto("¿Cuánto vas a abonar?", true);
         Dialogos.formulario(requireContext(), "Abonar a " + meta.getNombre(), f, "Abonar", () -> {
             try {
-                meta.abonar(Formato.parsear(monto.getText().toString()));
+                meta.abonar(LocalDate.now(), Formato.parsear(monto.getText().toString()));
             } catch (Exception e) {
                 return "Monto inválido: debe ser un número mayor que 0.";
             }

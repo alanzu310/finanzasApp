@@ -22,7 +22,7 @@ public final class ServicioTarjetas {
      * @throws IllegalArgumentException si el monto no es mayor que 0 (en ese caso no se cambia nada)
      */
     public static Movimiento registrarPago(DatosFinanzas datos, Tarjeta tarjeta, double monto, LocalDate fecha) {
-        tarjeta.registrarPago(monto);   // valida el monto antes de tocar los movimientos
+        tarjeta.registrarPago(fecha, monto);   // valida el monto antes de tocar los movimientos
         datos.agregarCategoria(new Categoria(Tipo.GASTO, CATEGORIA_PAGO));
         Movimiento gasto = new Movimiento(fecha, Tipo.GASTO, CATEGORIA_PAGO,
                 "Pago tarjeta " + tarjeta.getNombre(), monto);
