@@ -4,7 +4,10 @@ Aplicación de escritorio (Java 17+, Swing, sin dependencias externas) para gest
 categorías, estimados mensuales, metas de ahorro y tarjetas de crédito.
 
 Los datos se guardan en archivos CSV dentro de `~/.finanzas/` (en Windows: `C:\Users\TuUsuario\.finanzas\`).
-El menú **Datos** permite exportar e importar una copia para pasarlos al celular y viceversa
+La ventana tiene un menú lateral con las secciones. Al abrirla se ve el **Inicio**: totales del mes elegido,
+cuánto llevas gastado del estimado, gastos por categoría y los últimos movimientos (haz clic en un gasto
+con factura para desplegar su detalle). Los botones **Exportar copia**, **Importar copia** y
+**Deshacer importación**, al pie del menú lateral, sirven para pasar los datos al celular y viceversa
 (los respaldos automáticos quedan en `~/.finanzas/respaldos/`). Ver el README principal.
 
 ## Estructura del proyecto
@@ -28,13 +31,16 @@ src/main/java/finanzas/
 │   ├── CombinadorDatos            Combina una copia importada con los datos actuales sin borrar nada
 │   ├── EstimadorHistorico         Estimado sugerido = promedio de meses anteriores
 │   ├── ResumenMensual             Ingresos y gastos por día de un mes
+│   ├── ResumenInicio              Lo que muestra el Inicio: totales, estimado, categorías, últimos movimientos
 │   └── ResumenFinanciero          Totales, tasa de ahorro, gastos por categoría
 ├── util/
 │   └── Formato                    Conversión y formato de números y textos
 └── vista/                         Interfaz gráfica (Swing)
-    ├── VentanaPrincipal           Arma las pestañas; guarda y refresca al cambiar los datos
-    ├── PanelBase                  Clase base de todas las pestañas
+    ├── VentanaPrincipal           Menú lateral y secciones; guarda y refresca al cambiar los datos
+    ├── PanelBase                  Clase base de todas las secciones
+    ├── PanelInicio                Panel de inicio (resumen del mes)
     ├── PanelMovimientos / PanelMes / PanelResumen / PanelMetas / PanelTarjetas / PanelCategorias
+    ├── Estilo                     Colores, letras, tarjetas, barras e íconos dibujados del Inicio y el menú
     └── Dialogos, Tablas, TextosAyuda, EditorFactura
 src/test/java/finanzas/
 └── PruebasLogica.java             Pruebas de modelo, servicios y almacenamiento (sin librerías)
