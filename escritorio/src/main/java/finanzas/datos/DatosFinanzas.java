@@ -4,6 +4,7 @@ import finanzas.modelo.*;
 
 import java.time.YearMonth;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Estado en memoria de la aplicación: movimientos, categorías, metas, tarjetas y estimados.
@@ -11,8 +12,8 @@ import java.util.*;
  */
 public class DatosFinanzas {
     private static final List<String> GASTOS_BASE =
-            List.of("Comida", "Transporte", "Vivienda", "Servicios", "Salud", "Educación", "Ocio", "Otros");
-    private static final List<String> INGRESOS_BASE = List.of("Sueldo", "Ventas", "Otros");
+            Arrays.asList("Comida", "Transporte", "Vivienda", "Servicios", "Salud", "Educación", "Ocio", "Otros");
+    private static final List<String> INGRESOS_BASE = Arrays.asList("Sueldo", "Ventas", "Otros");
     private static final Comparator<Categoria> ORDEN_CATEGORIAS =
             Comparator.comparing(Categoria::tipo).thenComparing(c -> c.nombre().toLowerCase());
 
@@ -21,11 +22,13 @@ public class DatosFinanzas {
     private final List<Categoria> categorias = new ArrayList<>();
     private final List<Tarjeta> tarjetas = new ArrayList<>();
     private final Map<YearMonth, Estimado> estimados = new TreeMap<>();
+    /** Ids de movimientos, metas y tarjetas eliminados, para que al combinar con otro equipo no vuelvan a aparecer. */
+    private final Set<String> eliminados = new LinkedHashSet<>();
 
     // ----- Movimientos -----
     public List<Movimiento> getMovimientos() { return Collections.unmodifiableList(movimientos); }
     public void agregarMovimiento(Movimiento m) { movimientos.add(m); }
-    public boolean eliminarMovimiento(Movimiento m) { return movimientos.remove(m); }
+    public boolean eliminarMovimiento(Movimiento m) { return registrarEliminado(movimientos.remove(m), m.id()); }
 
     /** Suma de todos los movimientos de un tipo. */
     public double total(Tipo tipo) {
@@ -35,12 +38,12 @@ public class DatosFinanzas {
     // ----- Metas -----
     public List<Meta> getMetas() { return Collections.unmodifiableList(metas); }
     public void agregarMeta(Meta m) { metas.add(m); }
-    public boolean eliminarMeta(Meta m) { return metas.remove(m); }
+    public boolean eliminarMeta(Meta m) { return registrarEliminado(metas.remove(m), m.getId()); }
 
     // ----- Tarjetas -----
     public List<Tarjeta> getTarjetas() { return Collections.unmodifiableList(tarjetas); }
     public void agregarTarjeta(Tarjeta t) { tarjetas.add(t); }
-    public boolean eliminarTarjeta(Tarjeta t) { return tarjetas.remove(t); }
+    public boolean eliminarTarjeta(Tarjeta t) { return registrarEliminado(tarjetas.remove(t), t.getId()); }
 
     // ----- Estimados -----
     public Optional<Estimado> getEstimado(YearMonth mes) { return Optional.ofNullable(estimados.get(mes)); }
@@ -48,12 +51,21 @@ public class DatosFinanzas {
     public void setEstimado(YearMonth mes, Estimado e) { estimados.put(mes, e); }
     public void quitarEstimado(YearMonth mes) { estimados.remove(mes); }
 
+    // ----- Eliminados -----
+    public Set<String> getEliminados() { return Collections.unmodifiableSet(eliminados); }
+    public void agregarEliminado(String id) { eliminados.add(id); }
+
+    private boolean registrarEliminado(boolean quitado, String id) {
+        if (quitado) eliminados.add(id);
+        return quitado;
+    }
+
     // ----- Categorías -----
     /** Todas las categorías, ordenadas por tipo y nombre. */
     public List<Categoria> getCategorias() { return Collections.unmodifiableList(categorias); }
 
     public List<String> categoriasDe(Tipo tipo) {
-        return categorias.stream().filter(c -> c.tipo() == tipo).map(Categoria::nombre).toList();
+        return categorias.stream().filter(c -> c.tipo() == tipo).map(Categoria::nombre).collect(Collectors.toList());
     }
 
     public boolean existeCategoria(Tipo tipo, String nombre) {
@@ -85,5 +97,16 @@ public class DatosFinanzas {
     /** Crea las categorías que ya aparecen en los movimientos y no existen todavía. */
     public void registrarCategoriasUsadas() {
         for (Movimiento m : movimientos) agregarCategoria(new Categoria(m.tipo(), m.categoria()));
+    }
+
+    // ----- Todo junto -----
+    /** Deja estos datos iguales a 'otros' (se usa al importar con «Reemplazar todo» y al deshacer una importación). */
+    public void reemplazarCon(DatosFinanzas otros) {
+        movimientos.clear(); movimientos.addAll(otros.movimientos);
+        metas.clear(); metas.addAll(otros.metas);
+        categorias.clear(); categorias.addAll(otros.categorias);
+        tarjetas.clear(); tarjetas.addAll(otros.tarjetas);
+        estimados.clear(); estimados.putAll(otros.estimados);
+        eliminados.clear(); eliminados.addAll(otros.eliminados);
     }
 }

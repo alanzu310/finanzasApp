@@ -4,6 +4,8 @@ Aplicación de escritorio (Java 17+, Swing, sin dependencias externas) para gest
 categorías, estimados mensuales, metas de ahorro y tarjetas de crédito.
 
 Los datos se guardan en archivos CSV dentro de `~/.finanzas/` (en Windows: `C:\Users\TuUsuario\.finanzas\`).
+El menú **Datos** permite exportar e importar una copia para pasarlos al celular y viceversa
+(los respaldos automáticos quedan en `~/.finanzas/respaldos/`). Ver el README principal.
 
 ## Estructura del proyecto
 
@@ -11,15 +13,17 @@ Los datos se guardan en archivos CSV dentro de `~/.finanzas/` (en Windows: `C:\U
 src/main/java/finanzas/
 ├── Main.java                      Punto de entrada: carga los datos y abre la ventana
 ├── modelo/                        Qué datos maneja la aplicación (sin lógica de pantalla ni de archivos)
-│   ├── Tipo, Movimiento, Categoria, Estimado, Escenario, CompraTarjeta
+│   ├── Tipo, Movimiento, Categoria, Estimado, Escenario, CompraTarjeta, Operacion
 │   └── Meta, Tarjeta              Clases con estado y validaciones
 ├── datos/                         Dónde viven y cómo se guardan los datos
 │   ├── DatosFinanzas              Estado en memoria + operaciones (agregar, quitar, consultar)
-│   └── AlmacenCsv                 Lee y escribe los archivos CSV
+│   ├── AlmacenCsv                 Lee y escribe los archivos CSV
+│   └── CopiaDatos                 Copia .zip para exportar/importar y respaldos automáticos
 ├── servicio/                      Lógica de negocio (cálculos), sin Swing
 │   ├── CalculadoraTarjeta         Pago mínimo, cuota fija, simulación de deuda
 │   ├── InformeTarjeta             Texto de análisis de una tarjeta
 │   ├── ServicioTarjetas           Pago de tarjeta: baja el saldo y lo anota como gasto del mes
+│   ├── CombinadorDatos            Combina una copia importada con los datos actuales sin borrar nada
 │   ├── EstimadorHistorico         Estimado sugerido = promedio de meses anteriores
 │   ├── ResumenMensual             Ingresos y gastos por día de un mes
 │   └── ResumenFinanciero          Totales, tasa de ahorro, gastos por categoría

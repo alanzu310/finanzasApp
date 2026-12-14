@@ -7,6 +7,7 @@ import finanzas.util.Formato;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.time.LocalDate;
 import java.util.List;
 
 /** Metas de ahorro: crear, abonar y ver el progreso. */
@@ -53,7 +54,7 @@ public class PanelMetas extends PanelBase {
         String texto = Dialogos.pedir(this, "¿Cuánto vas a abonar?");
         if (texto == null) return;
         try {
-            meta.abonar(Formato.parsear(texto));
+            meta.abonar(LocalDate.now(), Formato.parsear(texto));
         } catch (Exception ex) {
             Dialogos.aviso(this, "Monto inválido");
             return;

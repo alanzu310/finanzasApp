@@ -18,9 +18,9 @@ Cada carpeta tiene su propio `README.md` con instrucciones de compilación y eje
 Ambas versiones comparten la misma arquitectura por capas y la misma lógica de negocio:
 
 ```
-modelo/     Datos (Movimiento, Categoria, Meta, Tarjeta, ...)
-datos/      Estado en memoria y almacenamiento en CSV
-servicio/   Cálculos (tarjetas, estimados, resúmenes), sin interfaz gráfica
+modelo/     Datos (Movimiento, Categoria, Meta, Tarjeta, CompraTarjeta, Operacion, ...)
+datos/      Estado en memoria, almacenamiento en CSV y copias .zip para pasar datos entre equipos
+servicio/   Cálculos (tarjetas, estimados, resúmenes) y combinación de datos, sin interfaz gráfica
 util/       Formato y conversión
 vista/      Interfaz (Swing en escritorio; fragmentos en Android)
 ```
@@ -28,7 +28,26 @@ vista/      Interfaz (Swing en escritorio; fragmentos en Android)
 > El núcleo (`modelo`, `datos`, `servicio`, `util`) está duplicado en ambas carpetas:
 > el de Android está adaptado a Java 8. Las dos copias se prueban con las mismas pruebas.
 
+## Pasar los datos entre el celular y el computador
+
+Las dos versiones guardan sus datos por separado. Para pasarlos de una a otra se usa una **copia** (un archivo `.zip`):
+
+1. En el equipo de origen: **Exportar copia de mis datos** (en el computador, menú *Datos*; en el celular, menú ⋮).
+2. Pasa el archivo al otro equipo (correo, Google Drive, WhatsApp, cable…).
+3. En el otro equipo: **Importar copia** y elige qué hacer:
+   - **Combinar con mis datos** (recomendado): agrega lo que falta y **no borra nada** de lo que ya tienes.
+     Cada registro tiene un id único, así que importar la misma copia dos veces no duplica nada; lo que se
+     eliminó en un equipo también se elimina en el otro; las compras, pagos y abonos nuevos actualizan el saldo
+     de la tarjeta o lo ahorrado en la meta. Las tarjetas y metas con el mismo nombre se consideran la misma.
+   - **Reemplazar todo**: los datos quedan exactamente iguales a los de la copia.
+
+Antes de importar se guarda automáticamente un respaldo (se conservan los 10 últimos) y
+**Deshacer la última importación** vuelve a como estaban los datos.
+
+Limitaciones: si una misma tarjeta o meta ya tenía saldos distintos en cada equipo antes de usar esta función,
+se conserva el del equipo que importa; si un mes tiene estimado en los dos equipos, se conserva el del que importa;
+y quitar una categoría no se pasa al otro equipo.
+
 ## Datos
 
-Cada versión guarda sus datos en archivos CSV locales y por ahora **no se sincronizan entre sí**.
-Los datos del usuario nunca se incluyen en este repositorio.
+Cada versión guarda sus datos en archivos CSV locales. Los datos del usuario nunca se incluyen en este repositorio.

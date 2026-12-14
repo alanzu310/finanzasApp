@@ -27,11 +27,14 @@ pruebas/PruebasLogica.java           Pruebas del núcleo (se ejecutan en el PC, 
 - **Mantener pulsado** un elemento: eliminarlo.
 - **Tocar** una meta: abonar. **Tocar** una tarjeta: ver análisis y registrar pagos o compras
   (un pago se anota también como gasto del mes).
+- **Tocar** una tarjeta → **Ver gastos**: detalle de las compras (cada compra lleva descripción y monto).
 - En «Mes y estimados», el botón «Estimado del mes» permite escribir o sugerir el estimado.
+- Menú ⋮: **Exportar copia**, **Importar copia** (combinar o reemplazar) y **Deshacer la última importación**,
+  para pasar los datos al computador y viceversa. Ver el README principal.
 
 ## Datos
 Se guardan en el almacenamiento interno privado de la app (`files/finanzas/*.csv`).
-Son independientes de los de la versión de escritorio.
+Para pasarlos a la versión de escritorio (o traerlos de ella) se usa el menú ⋮ → Exportar / Importar copia.
 
 ## Crear el APK
 *Build → Build Bundle(s) / APK(s) → Build APK(s)*.

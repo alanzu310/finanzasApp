@@ -1,6 +1,7 @@
 package finanzas;
 
 import finanzas.datos.AlmacenCsv;
+import finanzas.datos.CopiaDatos;
 import finanzas.datos.DatosFinanzas;
 import finanzas.modelo.*;
 import finanzas.servicio.*;
@@ -42,6 +43,8 @@ public class PruebasLogica {
         pruebasPagoTarjeta();
         pruebasModelo();
         pruebasAlmacen();
+        pruebasCopia();
+        pruebasCombinar();
         System.out.println(total + " comprobaciones, " + fallos + " fallo(s)");
         System.exit(fallos == 0 ? 0 : 1);
     }
@@ -78,9 +81,13 @@ public class PruebasLogica {
         verificar("informe de tarjeta sin saldo",
                 InformeTarjeta.generar(new Tarjeta("Vacía", 500, 10, 0, 3, 6)).contains("no tiene saldo"));
 
-        t.registrarCompra(200);
+        t.registrarCompra(LocalDate.of(2026, 10, 3), "Supermercado", 200);
         verificar("compra suma al saldo", cerca(t.getSaldo(), 1000));
-        t.registrarPago(5000);
+        verificar("la compra queda en el detalle con su descripción",
+                t.getCompras().size() == 1 && t.getCompras().get(0).descripcion().equals("Supermercado"));
+        verificar("una compra inválida no se anota",
+                lanza(() -> t.registrarCompra(LocalDate.now(), "x", 0)) && t.getCompras().size() == 1);
+        t.registrarPago(LocalDate.now(), 5000);
         verificar("pago mayor no deja saldo negativo", t.getSaldo() == 0);
     }
 
@@ -175,9 +182,9 @@ public class PruebasLogica {
         verificar("Meta valida nombre", lanza(() -> new Meta(" ", 10, 0)));
         Meta m = new Meta("Viaje", 1500, 300);
         verificar("progreso 20%", cerca(m.progreso(), 20));
-        m.abonar(5000);
+        m.abonar(LocalDate.now(), 5000);
         verificar("progreso se limita a 100%", m.progreso() == 100);
-        verificar("abono negativo se rechaza", lanza(() -> m.abonar(-1)));
+        verificar("abono negativo se rechaza", lanza(() -> m.abonar(LocalDate.now(), -1)));
         verificar("Tarjeta valida plazo", lanza(() -> new Tarjeta("x", 1, 1, 0, 3, 0)));
         verificar("Tarjeta valida capital mínimo", lanza(() -> new Tarjeta("x", 1, 1, 0, 101, 6)));
     }
@@ -190,7 +197,9 @@ public class PruebasLogica {
         a.cargarCategoriasPorDefecto();
         a.agregarMovimiento(new Movimiento(LocalDate.of(2026, 10, 5), Tipo.GASTO, "Educación", "Libros; útiles", 45.5));
         a.agregarMeta(new Meta("Viaje", 1500, 300));
-        a.agregarTarjeta(new Tarjeta("Visa", 2000, 16.77, 800, 3, 6));
+        Tarjeta visa = new Tarjeta("Visa", 2000, 16.77, 800, 3, 6);
+        visa.registrarCompra(LocalDate.of(2026, 10, 8), "Cena; amigos", 60);
+        a.agregarTarjeta(visa);
         a.setEstimado(YearMonth.of(2026, 10), new Estimado(1300, 900));
         almacen.guardar(a);
 
@@ -202,9 +211,34 @@ public class PruebasLogica {
         verificar("monto exacto", b.getMovimientos().get(0).monto() == 45.5);
         verificar("estimado exacto", b.getEstimado(YearMonth.of(2026, 10)).orElseThrow().gastos() == 900);
         verificar("categorías guardadas", b.categoriasDe(Tipo.GASTO).contains("Ocio"));
+        Tarjeta visaCargada = b.getTarjetas().get(0);
+        verificar("las compras de la tarjeta se conservan", visaCargada.getCompras().size() == 1
+                && visaCargada.getCompras().get(0).monto() == 60
+                && visaCargada.getCompras().get(0).descripcion().equals("Cena  amigos"));
+        verificar("cargar las compras no vuelve a sumarlas al saldo", cerca(visaCargada.getSaldo(), 860));
+        verificar("los ids se conservan", b.getMovimientos().get(0).id().equals(a.getMovimientos().get(0).id())
+                && visaCargada.getId().equals(visa.getId())
+                && visaCargada.getCompras().get(0).id().equals(visa.getCompras().get(0).id()));
+
+        // Pagos, abonos y eliminados también se guardan
+        Meta viaje = a.getMetas().get(0);
+        viaje.abonar(LocalDate.of(2026, 10, 9), 100);
+        visa.registrarPago(LocalDate.of(2026, 10, 10), 50);
+        Movimiento borrado = new Movimiento(LocalDate.of(2026, 10, 6), Tipo.GASTO, "Ocio", "Cine", 12);
+        a.agregarMovimiento(borrado);
+        a.eliminarMovimiento(borrado);
+        almacen.guardar(a);
+        DatosFinanzas b2 = new DatosFinanzas();
+        almacen.cargar(b2);
+        verificar("los abonos se conservan sin volver a sumarse", b2.getMetas().get(0).getAbonos().size() == 1
+                && cerca(b2.getMetas().get(0).getAhorrado(), 400));
+        verificar("los pagos se conservan sin volver a restarse", b2.getTarjetas().get(0).getPagos().size() == 1
+                && cerca(b2.getTarjetas().get(0).getSaldo(), 810));
+        verificar("los eliminados se recuerdan", b2.getEliminados().contains(borrado.id()));
 
         // Línea dañada: se ignora, se informa y queda copia .bak
         Files.writeString(dir.resolve("metas.csv"), "Viaje;1500.0;300.0\nlinea rota\n");
+        Files.delete(dir.resolve("abonos_metas.csv"));   // sus abonos apuntaban a la meta con el id anterior
         DatosFinanzas c = new DatosFinanzas();
         int m2 = almacen.cargar(c);
         verificar("línea dañada se cuenta", m2 == 1);
@@ -218,9 +252,133 @@ public class PruebasLogica {
         new AlmacenCsv(dir2).cargar(viejo);
         verificar("migra categorías usadas en datos antiguos", viejo.categoriasDe(Tipo.GASTO).contains("Mascotas"));
         verificar("y agrega las categorías por defecto", viejo.categoriasDe(Tipo.GASTO).contains("Comida"));
+        verificar("a los datos antiguos se les asigna un id", !viejo.getMovimientos().get(0).id().isEmpty());
+
+        // Formato anterior de tarjetas y compras (sin id; la compra apunta al nombre de la tarjeta)
+        Files.writeString(dir2.resolve("tarjetas.csv"), "Visa;2000.0;16.77;860.0;3.0;6\n");
+        Files.writeString(dir2.resolve("compras_tarjetas.csv"), "Visa;2026-10-08;Cena;60.0\n");
+        DatosFinanzas viejo2 = new DatosFinanzas();
+        verificar("carga tarjetas y compras del formato anterior", new AlmacenCsv(dir2).cargar(viejo2) == 0
+                && viejo2.getTarjetas().get(0).getCompras().size() == 1);
 
         // Carpeta vacía: arranca sin errores
         DatosFinanzas vacio = new DatosFinanzas();
         verificar("carpeta vacía no da error", new AlmacenCsv(Files.createTempDirectory("finanzas-vacio")).cargar(vacio) == 0);
+    }
+
+    static void pruebasCopia() throws Exception {
+        DatosFinanzas a = new DatosFinanzas();
+        a.cargarCategoriasPorDefecto();
+        a.agregarMovimiento(new Movimiento(LocalDate.of(2026, 11, 2), Tipo.GASTO, "Comida", "Pan", 3));
+        Tarjeta visa = new Tarjeta("Visa", 2000, 16.77, 0, 3, 6);
+        visa.registrarCompra(LocalDate.of(2026, 11, 3), "Zapatos", 80);
+        a.agregarTarjeta(visa);
+
+        java.io.ByteArrayOutputStream zip = new java.io.ByteArrayOutputStream();
+        CopiaDatos.exportar(a, zip);
+        DatosFinanzas b = CopiaDatos.importar(new java.io.ByteArrayInputStream(zip.toByteArray()));
+        verificar("exportar e importar una copia no pierde datos", b.getMovimientos().size() == 1
+                && b.getTarjetas().get(0).getCompras().size() == 1 && cerca(b.getTarjetas().get(0).getSaldo(), 80));
+        verificar("un archivo que no es copia se rechaza",
+                lanzaIO(() -> CopiaDatos.importar(new java.io.ByteArrayInputStream("hola".getBytes()))));
+
+        Path carpeta = Files.createTempDirectory("finanzas-respaldos");
+        verificar("sin respaldos no hay último", CopiaDatos.ultimoRespaldo(carpeta) == null);
+        for (int i = 0; i < 12; i++) { CopiaDatos.guardarRespaldo(a, carpeta); Thread.sleep(2); }
+        a.agregarMovimiento(new Movimiento(LocalDate.of(2026, 11, 4), Tipo.GASTO, "Comida", "Leche", 2));
+        Path ultimo = CopiaDatos.guardarRespaldo(a, carpeta);
+        verificar("el último respaldo es el más reciente", CopiaDatos.ultimoRespaldo(carpeta).equals(ultimo)
+                && CopiaDatos.leer(ultimo).getMovimientos().size() == 2);
+        long cantidad;
+        try (java.util.stream.Stream<Path> archivos = Files.list(carpeta)) { cantidad = archivos.count(); }
+        verificar("se conservan solo 10 respaldos", cantidad == 10);
+    }
+
+    static void pruebasCombinar() {
+        // El computador y el celular parten de la misma copia
+        DatosFinanzas pc = new DatosFinanzas();
+        pc.cargarCategoriasPorDefecto();
+        Movimiento comun = new Movimiento(LocalDate.of(2026, 11, 1), Tipo.INGRESO, "Sueldo", "", 1000);
+        pc.agregarMovimiento(comun);
+        Tarjeta visaPc = new Tarjeta("Visa", 2000, 16.77, 100, 3, 6);
+        pc.agregarTarjeta(visaPc);
+        Meta viajePc = new Meta("Viaje", 1500, 0);
+        pc.agregarMeta(viajePc);
+        DatosFinanzas cel = copia(pc);
+
+        // Cada uno registra cosas por su lado
+        pc.agregarMovimiento(new Movimiento(LocalDate.of(2026, 11, 2), Tipo.GASTO, "Comida", "Almuerzo", 10));
+        visaPc.registrarCompra(LocalDate.of(2026, 11, 2), "Libro", 30);
+        Tarjeta visaCel = cel.getTarjetas().get(0);
+        visaCel.registrarCompra(LocalDate.of(2026, 11, 3), "Gasolina", 50);
+        ServicioTarjetas.registrarPago(cel, visaCel, 20, LocalDate.of(2026, 11, 4));
+        cel.getMetas().get(0).abonar(LocalDate.of(2026, 11, 5), 200);
+        cel.agregarMovimiento(new Movimiento(LocalDate.of(2026, 11, 6), Tipo.GASTO, "Mascotas", "Croquetas", 15));
+        cel.agregarMovimiento(new Movimiento(LocalDate.of(2026, 11, 7), Tipo.GASTO, "Comida", "Café", 2.5));
+        cel.agregarMovimiento(new Movimiento(LocalDate.of(2026, 11, 7), Tipo.GASTO, "Comida", "Café", 2.5));
+        cel.eliminarMovimiento(cel.getMovimientos().get(0));   // borra el sueldo en el celular
+        cel.agregarTarjeta(new Tarjeta("Master", 1000, 20, 0, 3, 6));
+        cel.setEstimado(YearMonth.of(2026, 12), new Estimado(1000, 800));
+
+        CombinadorDatos.Resultado r = CombinadorDatos.combinar(pc, copia(cel));
+        verificar("conserva lo del computador", pc.getMovimientos().stream().anyMatch(m -> m.descripcion().equals("Almuerzo")));
+        verificar("agrega los movimientos nuevos del celular (pago, croquetas y los dos cafés)", r.movimientos == 4);
+        verificar("dos gastos iguales del mismo equipo no se fusionan",
+                pc.getMovimientos().stream().filter(m -> m.descripcion().equals("Café")).count() == 2);
+        verificar("lo eliminado en el celular se elimina", r.eliminados == 1
+                && pc.getMovimientos().stream().noneMatch(m -> m.id().equals(comun.id())));
+        verificar("crea las categorías nuevas", pc.categoriasDe(Tipo.GASTO).contains("Mascotas"));
+        verificar("suma compras y pagos al saldo de la tarjeta: 100 + 30 + 50 - 20",
+                cerca(visaPc.getSaldo(), 160) && visaPc.getCompras().size() == 2 && visaPc.getPagos().size() == 1);
+        verificar("suma los abonos a la meta", cerca(viajePc.getAhorrado(), 200));
+        verificar("agrega la tarjeta nueva", r.tarjetas == 1 && pc.getTarjetas().size() == 2);
+        verificar("agrega estimados de meses que no tenía", pc.getEstimado(YearMonth.of(2026, 12)).isPresent());
+        verificar("el resumen menciona lo agregado", r.descripcion().contains("4 movimiento(s)"));
+
+        // Importar otra vez la misma copia no duplica nada
+        CombinadorDatos.Resultado r2 = CombinadorDatos.combinar(pc, copia(cel));
+        verificar("importar dos veces no duplica", !r2.huboCambios() && cerca(visaPc.getSaldo(), 160)
+                && pc.getMovimientos().size() == 5);
+
+        // Lo que se eliminó aquí no vuelve con la copia
+        Movimiento almuerzo = pc.getMovimientos().stream().filter(m -> m.descripcion().equals("Almuerzo")).findFirst().get();
+        DatosFinanzas celConAlmuerzo = copia(pc);
+        pc.eliminarMovimiento(almuerzo);
+        CombinadorDatos.combinar(pc, celConAlmuerzo);
+        verificar("lo eliminado aquí no reaparece", pc.getMovimientos().stream().noneMatch(m -> m.id().equals(almuerzo.id())));
+
+        // Datos anotados a mano en los dos equipos (ids distintos, mismo contenido): no se duplican
+        DatosFinanzas x = new DatosFinanzas(), y = new DatosFinanzas();
+        x.agregarMovimiento(new Movimiento(LocalDate.of(2026, 9, 1), Tipo.GASTO, "Comida", "Pan", 3));
+        y.agregarMovimiento(new Movimiento(LocalDate.of(2026, 9, 1), Tipo.GASTO, "Comida", "Pan", 3));
+        y.agregarMovimiento(new Movimiento(LocalDate.of(2026, 9, 1), Tipo.GASTO, "Comida", "Pan", 3));
+        x.agregarMeta(new Meta("Viaje", 100, 0));
+        y.agregarMeta(new Meta("viaje", 100, 0));
+        CombinadorDatos.combinar(x, y);
+        verificar("mismo contenido con otro id cuenta como el mismo, uno a uno", x.getMovimientos().size() == 2);
+        verificar("una meta con el mismo nombre es la misma", x.getMetas().size() == 1);
+
+        // Reemplazar todo
+        DatosFinanzas z = new DatosFinanzas();
+        z.reemplazarCon(cel);
+        verificar("reemplazar deja los mismos datos", z.getMovimientos().size() == cel.getMovimientos().size()
+                && z.getTarjetas().size() == 2 && z.getEliminados().equals(cel.getEliminados()));
+    }
+
+    /** Copia independiente (como si viniera de otro equipo), pasando por un .zip. */
+    private static DatosFinanzas copia(DatosFinanzas d) {
+        try {
+            java.io.ByteArrayOutputStream zip = new java.io.ByteArrayOutputStream();
+            CopiaDatos.exportar(d, zip);
+            return CopiaDatos.importar(new java.io.ByteArrayInputStream(zip.toByteArray()));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    interface AccionIO { void ejecutar() throws java.io.IOException; }
+
+    private static boolean lanzaIO(AccionIO accion) {
+        try { accion.ejecutar(); return false; } catch (java.io.IOException e) { return true; }
     }
 }

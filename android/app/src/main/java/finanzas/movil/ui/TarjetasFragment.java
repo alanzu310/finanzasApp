@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import finanzas.modelo.CompraTarjeta;
 import finanzas.modelo.Tarjeta;
 import finanzas.servicio.CalculadoraTarjeta;
 import finanzas.servicio.InformeTarjeta;
@@ -22,7 +23,8 @@ public class TarjetasFragment extends ListaFragment {
 
     @Override
     protected String ayuda() {
-        return "Toca una tarjeta para ver su análisis, registrar pagos o compras  ·  Mantén pulsado para eliminarla";
+        return "Toca una tarjeta para ver su análisis, sus gastos y registrar pagos o compras  ·  "
+                + "Mantén pulsado para eliminarla";
     }
 
     @Override
@@ -83,19 +85,48 @@ public class TarjetasFragment extends ListaFragment {
                 .setView(Dialogos.vistaTexto(requireContext(), InformeTarjeta.generar(t), true))
                 .setPositiveButton("Registrar pago", (d, w) -> dialogoMonto(t, false))
                 .setNeutralButton("Registrar compra", (d, w) -> dialogoMonto(t, true))
-                .setNegativeButton("Cerrar", null)
+                .setNegativeButton("Ver gastos", (d, w) -> mostrarGastos(t))
                 .show();
     }
 
-    /** Pide un monto y registra una compra, o un pago (que además se anota como gasto del mes). */
+    /** Detalle de las compras registradas en la tarjeta. */
+    private void mostrarGastos(Tarjeta t) {
+        String texto;
+        if (t.getCompras().isEmpty()) {
+            texto = "Aún no hay compras registradas en esta tarjeta.\nUsa «Registrar compra» para añadir una.";
+        } else {
+            StringBuilder sb = new StringBuilder();
+            double total = 0;
+            for (CompraTarjeta c : t.getCompras()) {
+                String descripcion = c.descripcion().isEmpty() ? "(sin descripción)" : c.descripcion();
+                sb.append(c.fecha()).append("  ").append(String.format("%-24s", descripcion))
+                        .append(String.format("%12s", Formato.dinero(c.monto()))).append('\n');
+                total += c.monto();
+            }
+            sb.append('\n').append(t.getCompras().size()).append(" compra(s)  ·  Total: ").append(Formato.dinero(total));
+            texto = sb.toString();
+        }
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Gastos de " + t.getNombre())
+                .setView(Dialogos.vistaTexto(requireContext(), texto, true))
+                .setPositiveButton("Cerrar", null)
+                .show();
+    }
+
+    /**
+     * Registra una compra (con su descripción y monto) o un pago (solo el monto; además se anota como gasto del mes).
+     */
     private void dialogoMonto(final Tarjeta t, final boolean esCompra) {
         Formulario f = new Formulario(requireContext());
+        final EditText descripcion = esCompra ? f.texto("Descripción del gasto", false) : null;
         final EditText monto = f.texto(esCompra ? "Monto de la compra" : "Monto del pago", true);
         String titulo = (esCompra ? "Registrar compra en " : "Registrar pago en ") + t.getNombre();
         Dialogos.formulario(requireContext(), titulo, f, "Registrar", () -> {
             try {
                 double valor = Formato.parsear(monto.getText().toString());
-                if (esCompra) t.registrarCompra(valor);
+                if (esCompra) {
+                    t.registrarCompra(LocalDate.now(), Formato.limpiar(descripcion.getText().toString()), valor);
+                }
                 else ServicioTarjetas.registrarPago(datos, t, valor, LocalDate.now());
             } catch (Exception e) {
                 return "Monto inválido: debe ser un número mayor que 0.";
