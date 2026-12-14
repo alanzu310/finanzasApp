@@ -36,8 +36,8 @@ public class PanelMovimientos extends PanelBase {
 
     public PanelMovimientos(DatosFinanzas datos, Runnable alCambiarDatos) {
         super(datos, alCambiarDatos);
-        JPanel norte = new JPanel(new GridLayout(2, 1));
-        norte.add(crearFormulario());
+        JPanel norte = new JPanel(new GridLayout(3, 1));
+        for (JPanel fila : crearFormulario()) norte.add(fila);
         norte.add(crearFiltros());
         add(norte, BorderLayout.NORTH);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
@@ -56,7 +56,8 @@ public class PanelMovimientos extends PanelBase {
 
     // ---------- Construcción de la interfaz ----------
 
-    private JPanel crearFormulario() {
+    /** El formulario va en dos filas para que los botones se vean aunque la ventana sea angosta. */
+    private JPanel[] crearFormulario() {
         JTextField fecha = new JTextField(LocalDate.now().toString(), 8);
         JTextField detalle = new JTextField(12);
         JTextField monto = new JTextField(7);
@@ -69,9 +70,10 @@ public class PanelMovimientos extends PanelBase {
         form.add(new JLabel("Fecha:")); form.add(fecha);
         form.add(new JLabel("Categoría:")); form.add(categoriaCb);
         form.add(new JLabel("Detalle:")); form.add(detalle);
-        form.add(new JLabel("Monto:")); form.add(monto);
-        form.add(factura);
-        form.add(agregar);
+        JPanel form2 = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        form2.add(new JLabel("Monto:")); form2.add(monto);
+        form2.add(factura);
+        form2.add(agregar);
 
         tipoCb.addActionListener(e -> {
             recargarCategorias();
@@ -81,7 +83,7 @@ public class PanelMovimientos extends PanelBase {
         });
         factura.setEnabled(tipoCb.getSelectedItem() == Tipo.GASTO);
         agregar.addActionListener(e -> agregarMovimiento(fecha, detalle, monto, factura));
-        return form;
+        return new JPanel[]{form, form2};
     }
 
     private JPanel crearFiltros() {

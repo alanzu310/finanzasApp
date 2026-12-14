@@ -116,7 +116,9 @@ public final class EditorFactura {
                 } else {
                     monto.setEditable(true);
                 }
-                setText(factura == null ? "Factura y detalle…" : "Factura ✓ (" + factura.resumen() + ")");
+                setText(factura == null ? "Factura y detalle…" : "Factura ✓");   // texto corto: no ensancha el formulario
+                setToolTipText(factura == null ? "Número de factura, comercio y detalle de lo que compraste"
+                        : factura.resumen() + "  (clic para modificarla)");
             });
         }
 
@@ -127,6 +129,7 @@ public final class EditorFactura {
             factura = null;
             monto.setEditable(true);
             setText("Factura y detalle…");
+            setToolTipText("Número de factura, comercio y detalle de lo que compraste");
         }
     }
 }
