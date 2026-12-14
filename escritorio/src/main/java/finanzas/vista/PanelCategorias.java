@@ -70,7 +70,7 @@ public class PanelCategorias extends PanelBase {
         long usos = datos.usosDeCategoria(c);
         String mensaje = "¿Quitar la categoría «" + c.nombre() + "»?"
                 + (usos > 0 ? "\nTiene " + usos + " movimiento(s) registrado(s); se conservan con su categoría." : "");
-        if (Dialogos.confirmar(this, "Quitar categoría", mensaje)) {
+        if (Dialogos.confirmarBorrado(this, "Quitar categoría", mensaje, "Quitar")) {
             datos.eliminarCategoria(c);
             alCambiarDatos.run();
         }

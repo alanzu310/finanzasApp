@@ -62,7 +62,8 @@ public class PanelMetas extends PanelBase {
     }
 
     private void eliminar(Meta meta) {
-        if (!Dialogos.confirmar(this, "Eliminar meta", "¿Eliminar la meta «" + meta.getNombre() + "»?")) return;
+        if (!Dialogos.confirmarBorrado(this, "Eliminar meta", "¿Eliminar la meta «" + meta.getNombre()
+                + "»?", "Eliminar meta")) return;
         datos.eliminarMeta(meta);
         alCambiarDatos.run();
     }
