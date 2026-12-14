@@ -28,7 +28,8 @@ public class PanelMovimientos extends PanelBase {
     private final JComboBox<String> categoriaCb = new JComboBox<>();
     private final JComboBox<String> filtroMes = new JComboBox<>();
     private final JComboBox<String> filtroDia = new JComboBox<>();
-    private final JLabel balanceLbl = new JLabel();
+    private static final int COL_MONTO = 4;
+    private final JLabel totalesLbl = new JLabel();
     /** Movimientos que se ven ahora en la tabla (fila i de la tabla = visibles.get(i)). */
     private final List<Movimiento> visibles = new ArrayList<>();
     /** true mientras se modifican los combos por código, para que sus listeners no reaccionen. */
@@ -38,11 +39,12 @@ public class PanelMovimientos extends PanelBase {
 
     public PanelMovimientos(DatosFinanzas datos, Runnable alCambiarDatos) {
         super(datos, alCambiarDatos);
-        JPanel norte = new JPanel(new GridLayout(3, 1));
-        for (JPanel fila : crearFormulario()) norte.add(fila);
-        norte.add(crearFiltros());
-        add(norte, BorderLayout.NORTH);
-        add(new JScrollPane(tabla), BorderLayout.CENTER);
+        Componentes.estilizar(tabla);
+        tabla.getColumnModel().getColumn(COL_MONTO).setCellRenderer(new Componentes.CeldaMonto());
+        tabla.getColumnModel().getColumn(0).setPreferredWidth(90);
+        tabla.getColumnModel().getColumn(1).setPreferredWidth(70);
+        tabla.getColumnModel().getColumn(3).setPreferredWidth(200);
+        tabla.getColumnModel().getColumn(5).setPreferredWidth(200);
         tabla.setToolTipText("Doble clic en un gasto para ver su factura y el detalle de lo que compraste");
         tabla.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
@@ -53,7 +55,18 @@ public class PanelMovimientos extends PanelBase {
                 }
             }
         });
-        add(crearZonaInferior(), BorderLayout.SOUTH);
+
+        JPanel arriba = new JPanel(new BorderLayout(0, 20));
+        arriba.setOpaque(false);
+        arriba.add(Componentes.encabezado("Movimientos", "Registra tus ingresos y gastos y búscalos por mes o por día"),
+                BorderLayout.NORTH);
+        arriba.add(Componentes.seccion("Nuevo movimiento", crearFormulario()), BorderLayout.CENTER);
+        // Si la ventana es baja, todo se desplaza y la tabla conserva una altura mínima
+        JPanel contenido = new JPanel(new BorderLayout(0, 20));
+        contenido.setOpaque(false);
+        contenido.add(arriba, BorderLayout.NORTH);
+        contenido.add(crearHistorial(), BorderLayout.CENTER);
+        add(Componentes.desplazable(contenido, true), BorderLayout.CENTER);
     }
 
     /** Deja el formulario listo para escribir un gasto (lo usa el botón «Registrar gasto» del inicio). */
@@ -64,45 +77,59 @@ public class PanelMovimientos extends PanelBase {
 
     // ---------- Construcción de la interfaz ----------
 
-    /** El formulario va en dos filas para que los botones se vean aunque la ventana sea angosta. */
-    private JPanel[] crearFormulario() {
-        JTextField fecha = new JTextField(LocalDate.now().toString(), 8);
-        JTextField detalle = new JTextField(12);
+    /** Formulario en una fila que pasa a la siguiente línea si la ventana es angosta. */
+    private JPanel crearFormulario() {
+        JTextField fecha = Componentes.campo(8);
+        fecha.setText(LocalDate.now().toString());
+        fecha.setToolTipText("Formato AAAA-MM-DD");
+        JTextField detalle = Componentes.campo(14);
         campoDetalle = detalle;
-        JTextField monto = new JTextField(7);
+        JTextField monto = Componentes.campo(7);
         EditorFactura.Boton factura = new EditorFactura.Boton(monto);
-        JButton agregar = new JButton("Agregar");
-        categoriaCb.setPrototypeDisplayValue("Transporte    ");
+        Estilo.BotonPlano agregar = Componentes.primario("Agregar", Estilo.iconoMas());
+        Componentes.estilizar(categoriaCb);
+        categoriaCb.setPrototypeDisplayValue("Pago de tarjeta  ");
 
-        JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        form.add(tipoCb);
-        form.add(new JLabel("Fecha:")); form.add(fecha);
-        form.add(new JLabel("Categoría:")); form.add(categoriaCb);
-        form.add(new JLabel("Detalle:")); form.add(detalle);
-        JPanel form2 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        form2.add(new JLabel("Monto:")); form2.add(monto);
-        form2.add(factura);
-        form2.add(agregar);
+        // El tipo se elige con dos botones; tipoCb guarda la elección y avisa a quien la necesite
+        tipoCb.setSelectedItem(Tipo.GASTO);
+        Componentes.Segmentado tipo = new Componentes.Segmentado(new String[]{"Gasto", "Ingreso"},
+                i -> tipoCb.setSelectedItem(i == 0 ? Tipo.GASTO : Tipo.INGRESO));
+
+        JPanel form = Componentes.filaAjustable(14, 12);
+        form.add(Componentes.conEtiqueta("Tipo", tipo));
+        form.add(Componentes.conEtiqueta("Fecha", fecha));
+        form.add(Componentes.conEtiqueta("Categoría", categoriaCb));
+        form.add(Componentes.conEtiqueta("Detalle", detalle));
+        form.add(Componentes.conEtiqueta("Monto", monto));
+        form.add(Componentes.conEtiqueta(" ", factura));
+        form.add(Componentes.conEtiqueta(" ", agregar));
+        ((FlowLayout) form.getLayout()).setAlignOnBaseline(false);
 
         tipoCb.addActionListener(e -> {
             recargarCategorias();
             boolean esGasto = tipoCb.getSelectedItem() == Tipo.GASTO;   // la factura es solo para gastos
+            tipo.elegir(esGasto ? 0 : 1);
             if (!esGasto) factura.limpiar(monto);
             factura.setEnabled(esGasto);
         });
         factura.setEnabled(tipoCb.getSelectedItem() == Tipo.GASTO);
         agregar.addActionListener(e -> agregarMovimiento(fecha, detalle, monto, factura));
-        return new JPanel[]{form, form2};
+        monto.addActionListener(e -> agregarMovimiento(fecha, detalle, monto, factura));   // Enter en el monto
+        return form;
     }
 
-    private JPanel crearFiltros() {
+    private JComponent crearHistorial() {
+        Componentes.estilizar(filtroMes);
+        Componentes.estilizar(filtroDia);
+        filtroMes.setPrototypeDisplayValue("2026-12   ");
+        filtroDia.setPrototypeDisplayValue("Todos ");
         filtroMes.addItem(TODOS);
         filtroDia.addItem(TODOS);
         for (int d = 1; d <= 31; d++) filtroDia.addItem(String.valueOf(d));
         filtroMes.addActionListener(e -> { if (!actualizando) refrescarTabla(); });
         filtroDia.addActionListener(e -> { if (!actualizando) refrescarTabla(); });
 
-        JButton quitar = new JButton("Quitar filtros");
+        Estilo.BotonPlano quitar = Componentes.enlace("Quitar filtros", false);
         quitar.addActionListener(e -> {
             actualizando = true;
             filtroMes.setSelectedItem(TODOS);
@@ -111,21 +138,32 @@ public class PanelMovimientos extends PanelBase {
             refrescarTabla();
         });
 
-        JPanel filtros = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        filtros.add(new JLabel("Buscar  →  Mes:")); filtros.add(filtroMes);
-        filtros.add(new JLabel("Día:")); filtros.add(filtroDia);
+        JPanel filtros = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        filtros.setOpaque(false);
+        filtros.add(Estilo.etiqueta("Mes", Font.BOLD, 13f, new Color(0x374151)));
+        filtros.add(filtroMes);
+        filtros.add(Box.createHorizontalStrut(6));
+        filtros.add(Estilo.etiqueta("Día", Font.BOLD, 13f, new Color(0x374151)));
+        filtros.add(filtroDia);
         filtros.add(quitar);
-        return filtros;
-    }
 
-    private JPanel crearZonaInferior() {
-        JButton eliminar = new JButton("Eliminar seleccionado");
+        Estilo.BotonPlano eliminar = Componentes.enlace("Eliminar seleccionado", true);
         eliminar.addActionListener(e -> eliminarSeleccionado());
-        balanceLbl.setFont(balanceLbl.getFont().deriveFont(Font.BOLD, 14f));
-        JPanel abajo = new JPanel(new BorderLayout());
+        JPanel abajo = new JPanel(new BorderLayout(12, 0));
+        abajo.setOpaque(false);
         abajo.add(eliminar, BorderLayout.WEST);
-        abajo.add(balanceLbl, BorderLayout.EAST);
-        return abajo;
+        abajo.add(totalesLbl, BorderLayout.EAST);
+
+        JPanel cuerpo = new JPanel(new BorderLayout(0, 10));
+        cuerpo.setOpaque(false);
+        cuerpo.add(filtros, BorderLayout.NORTH);
+        JScrollPane scroll = Componentes.enTarjeta(tabla);
+        scroll.setPreferredSize(new Dimension(400, 260));
+        cuerpo.add(scroll, BorderLayout.CENTER);
+        cuerpo.add(abajo, BorderLayout.SOUTH);
+        Estilo.Caja caja = Componentes.seccion("Historial", cuerpo);
+        caja.setBorder(BorderFactory.createEmptyBorder(22, 22, 14, 22));
+        return caja;
     }
 
     // ---------- Acciones ----------
@@ -133,7 +171,7 @@ public class PanelMovimientos extends PanelBase {
     private void agregarMovimiento(JTextField fecha, JTextField detalle, JTextField monto, EditorFactura.Boton factura) {
         String categoria = (String) categoriaCb.getSelectedItem();
         if (categoria == null) {
-            Dialogos.aviso(this, "Primero añade una categoría de este tipo en la pestaña «Categorías».");
+            Dialogos.aviso(this, "Primero añade una categoría de este tipo en la sección «Categorías».");
             return;
         }
         Movimiento nuevo;
@@ -207,13 +245,17 @@ public class PanelMovimientos extends PanelBase {
         double ingresos = 0, gastos = 0;
         for (Movimiento m : visibles) {
             Factura f = datos.getFactura(m.id());
-            modelo.addRow(new Object[]{m.fecha(), m.tipo(), m.categoria(), m.descripcion(), Formato.dinero(m.monto()),
-                    f == null ? "" : f.resumen()});
+            boolean ingreso = m.tipo() == Tipo.INGRESO;
+            modelo.addRow(new Object[]{m.fecha(), ingreso ? "Ingreso" : "Gasto", m.categoria(), m.descripcion(),
+                    (ingreso ? "+" : "−") + Formato.dinero(m.monto()), f == null ? "" : f.resumen()});
             if (m.tipo() == Tipo.INGRESO) ingresos += m.monto(); else gastos += m.monto();
         }
         double balance = ingresos - gastos;
-        balanceLbl.setText(String.format("%sIngresos: %.2f    Gastos: %.2f    Balance: %.2f",
-                (porMes || porDia) ? "(filtro activo)  " : "", ingresos, gastos, balance));
-        balanceLbl.setForeground(balance >= 0 ? new Color(0, 130, 0) : Color.RED);
+        totalesLbl.setFont(Estilo.fuente(Font.PLAIN, 14f));
+        totalesLbl.setForeground(Estilo.TEXTO_SUAVE);
+        totalesLbl.setText(String.format("<html>%s<b style='color:#1D4FB8'>Ingresos %s</b> &nbsp;·&nbsp; "
+                        + "<b style='color:#A84A0C'>Gastos %s</b> &nbsp;·&nbsp; <b style='color:%s'>Balance %s</b></html>",
+                (porMes || porDia) ? "Con el filtro: &nbsp;" : "", Formato.dinero(ingresos), Formato.dinero(gastos),
+                balance >= 0 ? "#111827" : "#B42318", Formato.dinero(balance)));
     }
 }
