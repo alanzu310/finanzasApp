@@ -7,7 +7,6 @@ import finanzas.servicio.ResumenMensual;
 import finanzas.util.Formato;
 
 import javax.swing.*;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
@@ -18,60 +17,103 @@ import java.util.Optional;
 /** Vista de un mes: estimados, avance real vs. estimado y detalle día a día. */
 public class PanelMes extends PanelBase {
     private static final int COL_GASTO_DISPONIBLE = 6;
+    private static final Color HOY = new Color(0xFFF5CD);
 
     private YearMonth mesVista = YearMonth.now();
-    private final JLabel mesLbl = new JLabel();
-    private final JTextField estIngresos = new JTextField(8);
-    private final JTextField estGastos = new JTextField(8);
-    private final JComboBox<Integer> mesesPromedioCb = new JComboBox<>(new Integer[]{3, 6, 12});
-    private final JProgressBar barraIngresos = new JProgressBar(0, 100);
-    private final JProgressBar barraGastos = new JProgressBar(0, 100);
-    private final JLabel balanceLbl = new JLabel(" ");
-    private final JLabel proyeccionLbl = new JLabel(" ");
+    private final JLabel mesLbl = Estilo.etiqueta(" ", Font.BOLD, 16f, Estilo.TEXTO);
+    private final JTextField estIngresos = Componentes.campo(8);
+    private final JTextField estGastos = Componentes.campo(8);
+    private final JComboBox<Integer> mesesPromedioCb = Componentes.estilizar(new JComboBox<>(new Integer[]{3, 6, 12}));
+
+    private final JLabel ingresosLbl = Componentes.valorGrande(Estilo.INGRESO);
+    private final JLabel gastosLbl = Componentes.valorGrande(Estilo.GASTO);
+    private final JLabel balanceLbl = Componentes.valorGrande(Estilo.TEXTO);
+    private final JLabel ritmoLbl = Componentes.valorGrande(Estilo.TEXTO);
+    private final JLabel notaIngresos = Componentes.nota();
+    private final JLabel notaGastos = Componentes.nota();
+    private final JLabel notaBalance = Componentes.nota();
+    private final JLabel notaRitmo = Componentes.nota();
+    private final Estilo.Barra barraIngresos = new Estilo.Barra(Estilo.PISTA_BARRA, Estilo.INGRESO);
+    private final Estilo.Barra barraGastos = new Estilo.Barra(Estilo.PISTA_BARRA, Estilo.AZUL);
+
     private final DefaultTableModel modeloDias = Tablas.soloLectura("Día", "Ingresos", "Gastos",
             "Ingresos acum.", "Gastos acum.", "Ingreso por recibir", "Gasto disponible");
     private final JTable tablaDias = new JTable(modeloDias);
 
     public PanelMes(DatosFinanzas datos, Runnable alCambiarDatos) {
         super(datos, alCambiarDatos);
-        add(crearZonaSuperior(), BorderLayout.NORTH);
+        Componentes.estilizar(tablaDias);
         tablaDias.setDefaultRenderer(Object.class, new RenderizadorDias());
-        add(new JScrollPane(tablaDias), BorderLayout.CENTER);
+
+        JPanel arriba = new JPanel(new BorderLayout(0, 20));
+        arriba.setOpaque(false);
+        arriba.add(Componentes.encabezado("Mes y estimados",
+                "Cuánto piensas ganar y gastar en el mes, y cómo vas día a día", crearNavegacion()), BorderLayout.NORTH);
+        JPanel medio = new JPanel(new BorderLayout(0, 20));
+        medio.setOpaque(false);
+        medio.add(Componentes.filaIgual(16,
+                Componentes.total("Ingresos del mes", ingresosLbl, barraIngresos, notaIngresos),
+                Componentes.total("Gastos del mes", gastosLbl, barraGastos, notaGastos),
+                Componentes.total("Balance del mes", balanceLbl, notaBalance),
+                Componentes.total("Gasto por día", ritmoLbl, notaRitmo)), BorderLayout.NORTH);
+        medio.add(Componentes.seccion("Estimado del mes", crearFormularioEstimado()), BorderLayout.CENTER);
+        arriba.add(medio, BorderLayout.CENTER);
+        JScrollPane scroll = Componentes.enTarjeta(tablaDias);
+        scroll.setPreferredSize(new Dimension(400, 260));
+        JPanel contenido = new JPanel(new BorderLayout(0, 20));
+        contenido.setOpaque(false);
+        contenido.add(arriba, BorderLayout.NORTH);
+        contenido.add(Componentes.seccion("Día a día", scroll), BorderLayout.CENTER);
+        add(Componentes.desplazable(contenido, true), BorderLayout.CENTER);
         cargarEstimadoEnCampos();
     }
 
     // ---------- Construcción de la interfaz ----------
 
-    private JPanel crearZonaSuperior() {
-        JButton anterior = new JButton("« Anterior"), siguiente = new JButton("Siguiente »"), actual = new JButton("Mes actual");
-        mesLbl.setFont(mesLbl.getFont().deriveFont(Font.BOLD, 17f));
+    private JComponent crearNavegacion() {
+        Estilo.BotonPlano anterior = Componentes.secundario("");
+        anterior.setIcon(Componentes.chevron(true));
+        anterior.getAccessibleContext().setAccessibleName("Mes anterior");
+        anterior.setPreferredSize(new Dimension(40, 40));
+        anterior.setBorder(BorderFactory.createEmptyBorder());
+        Estilo.BotonPlano siguiente = Componentes.secundario("");
+        siguiente.setIcon(Componentes.chevron(false));
+        siguiente.getAccessibleContext().setAccessibleName("Mes siguiente");
+        siguiente.setPreferredSize(new Dimension(40, 40));
+        siguiente.setBorder(BorderFactory.createEmptyBorder());
+        Estilo.BotonPlano actual = Componentes.secundario("Mes actual");
         anterior.addActionListener(e -> cambiarMes(mesVista.minusMonths(1)));
         siguiente.addActionListener(e -> cambiarMes(mesVista.plusMonths(1)));
         actual.addActionListener(e -> cambiarMes(YearMonth.now()));
 
-        JPanel fila1 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        fila1.add(anterior); fila1.add(mesLbl); fila1.add(siguiente); fila1.add(actual);
+        mesLbl.setHorizontalAlignment(SwingConstants.CENTER);
+        mesLbl.setPreferredSize(new Dimension(150, 40));
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        p.setOpaque(false);
+        p.add(anterior);
+        p.add(mesLbl);
+        p.add(siguiente);
+        p.add(actual);
+        return p;
+    }
 
-        JButton guardar = new JButton("Guardar estimado");
+    private JPanel crearFormularioEstimado() {
+        Estilo.BotonPlano guardar = Componentes.primario("Guardar estimado", null);
         guardar.addActionListener(e -> guardarEstimado());
-        JPanel fila2 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        fila2.add(new JLabel("Ingresos estimados:")); fila2.add(estIngresos);
-        fila2.add(new JLabel("Gastos estimados:")); fila2.add(estGastos);
-        fila2.add(guardar);
+        estGastos.addActionListener(e -> guardarEstimado());
 
         mesesPromedioCb.setSelectedItem(6);
-        JButton sugerir = new JButton("Sugerir según mi historial");
+        mesesPromedioCb.setPrototypeDisplayValue(12);
+        Estilo.BotonPlano sugerir = Componentes.secundario("Sugerir según mi historial");
         sugerir.addActionListener(e -> sugerirEstimado());
-        JPanel fila3 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        fila3.add(new JLabel("¿No sabes qué estimar? Promedio de mis últimos")); fila3.add(mesesPromedioCb);
-        fila3.add(new JLabel("meses con datos:")); fila3.add(sugerir);
 
-        balanceLbl.setFont(balanceLbl.getFont().deriveFont(Font.BOLD));
-        JPanel zona = new JPanel(new GridLayout(0, 1, 0, 4));
-        zona.add(fila1); zona.add(fila2); zona.add(fila3);
-        zona.add(barraIngresos); zona.add(barraGastos);
-        zona.add(balanceLbl); zona.add(proyeccionLbl);
-        return zona;
+        JPanel fila = Componentes.filaAjustable(14, 12);
+        fila.add(Componentes.conEtiqueta("Ingresos estimados", estIngresos));
+        fila.add(Componentes.conEtiqueta("Gastos estimados", estGastos));
+        fila.add(Componentes.conEtiqueta(" ", guardar));
+        fila.add(Componentes.conEtiqueta("Meses a promediar", mesesPromedioCb));
+        fila.add(Componentes.conEtiqueta(" ", sugerir));
+        return fila;
     }
 
     // ---------- Acciones ----------
@@ -123,7 +165,7 @@ public class PanelMes extends PanelBase {
 
     @Override
     public void refrescar() {
-        String nombreMes = mesVista.getMonth().getDisplayName(TextStyle.FULL, Formato.ES);
+        String nombreMes = mesVista.getMonth().getDisplayName(TextStyle.FULL_STANDALONE, Formato.ES);
         mesLbl.setText(Character.toUpperCase(nombreMes.charAt(0)) + nombreMes.substring(1) + " " + mesVista.getYear());
 
         Optional<Estimado> estimado = datos.getEstimado(mesVista);
@@ -146,37 +188,41 @@ public class PanelMes extends PanelBase {
                     estimado.isEmpty() ? "—" : Formato.dinero(estGas - acGas)});
         }
 
-        actualizarBarra(barraIngresos, "Ingresos", acIng, estIng);
-        actualizarBarra(barraGastos, "Gastos", acGas, estGas);
+        ingresosLbl.setText(Formato.dinero(acIng));
+        gastosLbl.setText(Formato.dinero(acGas));
+        avance(barraIngresos, notaIngresos, acIng, estIng, Estilo.INGRESO, false);
+        avance(barraGastos, notaGastos, acGas, estGas, Estilo.AZUL, true);
 
-        String balance = "Balance real del mes: " + Formato.dinero(acIng - acGas);
-        if (estimado.isPresent()) balance += "      |      Balance estimado: " + Formato.dinero(estIng - estGas);
-        balanceLbl.setText(balance);
-        proyeccionLbl.setText(textoProyeccion(acGas, estGas, resumen.dias(), estimado.isPresent()));
+        balanceLbl.setText(Formato.dinero(acIng - acGas));
+        balanceLbl.setForeground(acIng - acGas >= 0 ? Estilo.TEXTO : new Color(0xB42318));
+        notaBalance.setText(estimado.isPresent() ? "Estimado: " + Formato.dinero(estIng - estGas) : "Sin estimado guardado");
+
+        if (mesVista.equals(YearMonth.now())) {
+            double ritmo = acGas / LocalDate.now().getDayOfMonth();
+            ritmoLbl.setText(Formato.dinero(ritmo));
+            notaRitmo.setText("<html>A este ritmo cierras el mes<br>con " + Formato.dinero(ritmo * resumen.dias())
+                    + " en gastos</html>");
+        } else {
+            ritmoLbl.setText(Formato.dinero(acGas / resumen.dias()));
+            notaRitmo.setText("Promedio del mes");
+        }
     }
 
-    private String textoProyeccion(double gastoReal, double gastoEstimado, int diasDelMes, boolean hayEstimado) {
-        if (!mesVista.equals(YearMonth.now())) return hayEstimado ? " " : "Sin estimado guardado para este mes.";
-        double ritmo = gastoReal / LocalDate.now().getDayOfMonth();
-        String t = String.format("Ritmo de gasto: %.2f por día. Al ritmo actual terminarías el mes con %.2f en gastos",
-                ritmo, ritmo * diasDelMes);
-        return t + (gastoEstimado > 0 ? String.format(" (estimado: %.2f).", gastoEstimado) : ".");
-    }
-
-    private void actualizarBarra(JProgressBar barra, String nombre, double real, double estimado) {
-        barra.setStringPainted(true);
+    /** Barra de real vs. estimado; en gastos se pone naranja desde el 90 %. */
+    private static void avance(Estilo.Barra barra, JLabel nota, double real, double estimado, Color color, boolean esGasto) {
         if (estimado > 0) {
             int pct = (int) Math.round(real / estimado * 100);
-            barra.setValue(Math.min(100, pct));
-            barra.setString(String.format("%s: %.2f de %.2f estimados (%d%%)", nombre, real, estimado, pct));
+            barra.setValor(real / estimado, esGasto && pct >= 90 ? Estilo.ALERTA : color);
+            barra.setVisible(true);
+            nota.setText(pct + " % de " + Formato.dinero(estimado));
         } else {
-            barra.setValue(0);
-            barra.setString(String.format("%s: %.2f (sin estimado para este mes)", nombre, real));
+            barra.setVisible(false);
+            nota.setText("Sin estimado para este mes");
         }
     }
 
     /** Alinea números a la derecha, pinta en rojo el gasto disponible negativo y resalta el día de hoy. */
-    private class RenderizadorDias extends DefaultTableCellRenderer {
+    private class RenderizadorDias extends Componentes.Celda {
         @Override
         public Component getTableCellRendererComponent(JTable t, Object valor, boolean seleccionada,
                                                        boolean foco, int fila, int columna) {
@@ -184,9 +230,9 @@ public class PanelMes extends PanelBase {
             setHorizontalAlignment(columna == 0 ? LEFT : RIGHT);
             if (!seleccionada) {
                 String texto = valor == null ? "" : valor.toString();
-                c.setForeground(columna == COL_GASTO_DISPONIBLE && texto.startsWith("-") ? Color.RED : t.getForeground());
+                c.setForeground(columna == COL_GASTO_DISPONIBLE && texto.startsWith("-") ? new Color(0xB42318) : Estilo.TEXTO);
                 boolean esHoy = mesVista.equals(YearMonth.now()) && fila + 1 == LocalDate.now().getDayOfMonth();
-                c.setBackground(esHoy ? new Color(255, 245, 205) : t.getBackground());
+                c.setBackground(esHoy ? HOY : Estilo.BLANCO);
             }
             return c;
         }

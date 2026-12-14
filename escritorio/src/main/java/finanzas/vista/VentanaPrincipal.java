@@ -53,13 +53,13 @@ public class VentanaPrincipal extends JFrame {
                 () -> mostrar("Movimientos"));
 
         crearMenuLateral();
-        agregarVista("Inicio", Estilo.iconoInicio(), inicio, false);
-        agregarVista("Movimientos", Estilo.iconoMovimientos(), movimientos, true);
-        agregarVista("Mes y estimados", Estilo.iconoMes(), new PanelMes(datos, alCambiarDatos), true);
-        agregarVista("Resumen", Estilo.iconoResumen(), new PanelResumen(datos, alCambiarDatos), true);
-        agregarVista("Metas de ahorro", Estilo.iconoMetas(), new PanelMetas(datos, alCambiarDatos), true);
-        agregarVista("Tarjetas de crédito", Estilo.iconoTarjetas(), new PanelTarjetas(datos, alCambiarDatos), true);
-        agregarVista("Categorías", Estilo.iconoCategorias(), new PanelCategorias(datos, alCambiarDatos), true);
+        agregarVista("Inicio", Estilo.iconoInicio(), inicio);
+        agregarVista("Movimientos", Estilo.iconoMovimientos(), movimientos);
+        agregarVista("Mes y estimados", Estilo.iconoMes(), new PanelMes(datos, alCambiarDatos));
+        agregarVista("Resumen", Estilo.iconoResumen(), new PanelResumen(datos, alCambiarDatos));
+        agregarVista("Metas de ahorro", Estilo.iconoMetas(), new PanelMetas(datos, alCambiarDatos));
+        agregarVista("Tarjetas de crédito", Estilo.iconoTarjetas(), new PanelTarjetas(datos, alCambiarDatos));
+        agregarVista("Categorías", Estilo.iconoCategorias(), new PanelCategorias(datos, alCambiarDatos));
         agregarAccionesDeDatos();
 
         add(menu, BorderLayout.WEST);
@@ -95,24 +95,15 @@ public class VentanaPrincipal extends JFrame {
         return b;
     }
 
-    /** Agrega una sección: su botón en el menú y su panel (con título si es una de las pantallas clásicas). */
-    private void agregarVista(String nombre, Icon icono, PanelBase panel, boolean conTitulo) {
+    /** Agrega una sección: su botón en el menú y su panel. */
+    private void agregarVista(String nombre, Icon icono, PanelBase panel) {
         Estilo.BotonPlano b = botonMenu(nombre, icono, 14f);
         b.addActionListener(e -> mostrar(nombre));
         botonesMenu.put(nombre, b);
         menu.add(b);
         menu.add(Box.createVerticalStrut(4));
         paneles.add(panel);
-        if (conTitulo) {
-            JLabel titulo = Estilo.etiqueta(nombre, Font.BOLD, 22f, Estilo.TEXTO);
-            titulo.setBorder(BorderFactory.createEmptyBorder(16, 16, 4, 16));
-            JPanel conCabecera = new JPanel(new BorderLayout());
-            conCabecera.add(titulo, BorderLayout.NORTH);
-            conCabecera.add(panel, BorderLayout.CENTER);
-            vistas.add(conCabecera, nombre);
-        } else {
-            vistas.add(panel, nombre);
-        }
+        vistas.add(panel, nombre);
     }
 
     private void agregarAccionesDeDatos() {

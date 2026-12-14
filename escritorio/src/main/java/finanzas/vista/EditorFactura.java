@@ -100,11 +100,17 @@ public final class EditorFactura {
      * Botón «Factura y detalle…» para un formulario: abre el editor y, si la factura tiene detalle,
      * pone su total en el campo del monto y lo bloquea (el monto pasa a ser la suma de los productos).
      */
-    public static final class Boton extends JButton {
+    public static final class Boton extends Estilo.BotonPlano {
         private Factura factura;
 
         public Boton(JTextField monto) {
-            super("Factura y detalle…");
+            super("Factura y detalle…", null, Estilo.BLANCO, Estilo.AZUL, 20);
+            setFondoHover(new Color(0xEEF2F8));
+            setFont(Estilo.fuente(Font.BOLD, 14f));
+            setHorizontalAlignment(CENTER);
+            setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 16));
+            setPreferredSize(new Dimension(170, 40));
+            setBorderPainted(true);
             setToolTipText("Número de factura, comercio y detalle de lo que compraste");
             addActionListener(e -> {
                 Factura nueva = editar(this, factura);
@@ -120,6 +126,10 @@ public final class EditorFactura {
                 setToolTipText(factura == null ? "Número de factura, comercio y detalle de lo que compraste"
                         : factura.resumen() + "  (clic para modificarla)");
             });
+        }
+
+        @Override protected void paintBorder(Graphics g) {
+            new Componentes.BordeRedondeado(Componentes.BORDE_CAMPO, 20).paintBorder(this, g, 0, 0, getWidth(), getHeight());
         }
 
         /** La factura escrita, o null si no hay. */
