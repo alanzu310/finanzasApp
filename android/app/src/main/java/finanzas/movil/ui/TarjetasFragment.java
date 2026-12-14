@@ -12,6 +12,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import finanzas.modelo.CompraTarjeta;
+import finanzas.modelo.Factura;
+import finanzas.modelo.ItemFactura;
 import finanzas.modelo.Tarjeta;
 import finanzas.servicio.CalculadoraTarjeta;
 import finanzas.servicio.InformeTarjeta;
@@ -101,6 +103,12 @@ public class TarjetasFragment extends ListaFragment {
                 String descripcion = c.descripcion().isEmpty() ? "(sin descripción)" : c.descripcion();
                 sb.append(c.fecha()).append("  ").append(String.format("%-24s", descripcion))
                         .append(String.format("%12s", Formato.dinero(c.monto()))).append('\n');
+                Factura fc = datos.getFactura(c.id());
+                if (fc != null) {
+                    sb.append("    Factura: ").append(fc.resumen()).append('\n');
+                    for (ItemFactura i : fc.getItems())
+                        sb.append(String.format("      - %-20s %10s%n", i.getDescripcion(), Formato.dinero(i.getMonto())));
+                }
                 total += c.monto();
             }
             sb.append('\n').append(t.getCompras().size()).append(" compra(s)  ·  Total: ").append(Formato.dinero(total));
@@ -120,12 +128,15 @@ public class TarjetasFragment extends ListaFragment {
         Formulario f = new Formulario(requireContext());
         final EditText descripcion = esCompra ? f.texto("Descripción del gasto", false) : null;
         final EditText monto = f.texto(esCompra ? "Monto de la compra" : "Monto del pago", true);
+        final DialogoFactura.Campo factura = esCompra ? new DialogoFactura.Campo(requireContext(), f, monto) : null;
         String titulo = (esCompra ? "Registrar compra en " : "Registrar pago en ") + t.getNombre();
         Dialogos.formulario(requireContext(), titulo, f, "Registrar", () -> {
             try {
                 double valor = Formato.parsear(monto.getText().toString());
                 if (esCompra) {
-                    t.registrarCompra(LocalDate.now(), Formato.limpiar(descripcion.getText().toString()), valor);
+                    CompraTarjeta compra =
+                            t.registrarCompra(LocalDate.now(), Formato.limpiar(descripcion.getText().toString()), valor);
+                    datos.setFactura(compra.id(), factura.getFactura());
                 }
                 else ServicioTarjetas.registrarPago(datos, t, valor, LocalDate.now());
             } catch (Exception e) {

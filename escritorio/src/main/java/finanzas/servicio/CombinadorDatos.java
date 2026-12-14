@@ -15,6 +15,7 @@ import java.util.*;
  *   <li>Una meta o tarjeta con el mismo nombre se considera la misma, aunque se haya creado en cada equipo.</li>
  *   <li>Las compras, pagos y abonos nuevos actualizan el saldo de la tarjeta o lo ahorrado en la meta.</li>
  *   <li>Lo que se eliminó en cualquiera de los dos equipos queda eliminado.</li>
+ *   <li>Las facturas de los gastos y compras se pasan si aquí no tienen una.</li>
  *   <li>Si un mes tiene estimado en los dos equipos, se conserva el actual.</li>
  * </ul>
  */
@@ -23,10 +24,10 @@ public final class CombinadorDatos {
 
     /** Cuánto cambió al combinar, para informarlo. */
     public static final class Resultado {
-        public int movimientos, compras, pagos, abonos, tarjetas, metas, eliminados;
+        public int movimientos, compras, pagos, abonos, tarjetas, metas, facturas, eliminados;
 
         public boolean huboCambios() {
-            return movimientos + compras + pagos + abonos + tarjetas + metas + eliminados > 0;
+            return movimientos + compras + pagos + abonos + tarjetas + metas + facturas + eliminados > 0;
         }
 
         public String descripcion() {
@@ -38,6 +39,7 @@ public final class CombinadorDatos {
             linea(sb, pagos, "pago(s) de tarjeta");
             linea(sb, metas, "meta(s) de ahorro");
             linea(sb, abonos, "abono(s) a metas");
+            linea(sb, facturas, "factura(s) con su detalle");
             if (eliminados > 0) sb.append("\nSe quitaron ").append(eliminados)
                     .append(" elemento(s) que se habían eliminado en el otro equipo.");
             return sb.toString().trim();
@@ -73,11 +75,13 @@ public final class CombinadorDatos {
         for (Movimiento m : importados.getMovimientos()) idsImportados.add(m.id());
         // movimientos actuales que no tienen pareja por id: pueden emparejarse por contenido (uno a uno)
         List<Movimiento> sinPareja = new ArrayList<>();
+        // id importado → id del movimiento actual con el mismo contenido (para pasarle su factura)
+        Map<String, String> equivalentes = new HashMap<>();
         for (Movimiento m : actuales.getMovimientos()) if (!idsImportados.contains(m.id())) sinPareja.add(m);
         for (Movimiento m : importados.getMovimientos()) {
             if (idsActuales.contains(m.id()) || eliminadosAqui.contains(m.id())) continue;
             Movimiento igual = buscarIgual(sinPareja, m);
-            if (igual != null) { sinPareja.remove(igual); continue; }
+            if (igual != null) { sinPareja.remove(igual); equivalentes.put(m.id(), igual.id()); continue; }
             actuales.agregarMovimiento(m);
             r.movimientos++;
         }
@@ -116,7 +120,19 @@ public final class CombinadorDatos {
                 if (ids.add(p.id())) { mia.aplicarPago(p); r.pagos++; }
         }
 
-        // 6. Estimados: solo los meses que aquí no tienen
+        // 6. Facturas: solo para gastos y compras que existen aquí y aún no tienen una
+        Set<String> existentes = new HashSet<>();
+        for (Movimiento m : actuales.getMovimientos()) existentes.add(m.id());
+        for (Tarjeta t : actuales.getTarjetas()) for (CompraTarjeta c : t.getCompras()) existentes.add(c.id());
+        for (Map.Entry<String, Factura> e : importados.getFacturas().entrySet()) {
+            String id = equivalentes.containsKey(e.getKey()) ? equivalentes.get(e.getKey()) : e.getKey();
+            if (existentes.contains(id) && actuales.getFactura(id) == null) {
+                actuales.setFactura(id, e.getValue());
+                r.facturas++;
+            }
+        }
+
+        // 7. Estimados: solo los meses que aquí no tienen
         for (Map.Entry<YearMonth, Estimado> e : importados.getEstimados().entrySet())
             if (!actuales.getEstimado(e.getKey()).isPresent()) actuales.setEstimado(e.getKey(), e.getValue());
 

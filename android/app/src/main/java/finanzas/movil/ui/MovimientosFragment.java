@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.TreeSet;
 
+import finanzas.modelo.Factura;
 import finanzas.modelo.Movimiento;
 import finanzas.modelo.Tipo;
 import finanzas.movil.R;
@@ -71,6 +72,10 @@ public class MovimientosFragment extends BaseFragment {
         RecyclerView lista = raiz.findViewById(R.id.lista);
         lista.setLayoutManager(new LinearLayoutManager(requireContext()));
         lista.setAdapter(adapter);
+        adapter.setAlTocar(fila -> {
+            Movimiento m = (Movimiento) fila.dato;
+            DialogoFactura.ver(requireContext(), datos.getFactura(m.id()), m.monto());
+        });
         adapter.setAlMantener(fila -> {
             final Movimiento m = (Movimiento) fila.dato;
             Dialogos.confirmar(requireContext(), "Eliminar movimiento",
@@ -124,7 +129,9 @@ public class MovimientosFragment extends BaseFragment {
         for (Movimiento m : visibles) {
             boolean esIngreso = m.tipo() == Tipo.INGRESO;
             String titulo = m.categoria() + (m.descripcion().isEmpty() ? "" : "  ·  " + m.descripcion());
-            filas.add(new Fila(titulo, m.fecha().toString(),
+            Factura factura = datos.getFactura(m.id());
+            String subtitulo = m.fecha() + (factura == null ? "" : "  ·  Factura: " + factura.resumen());
+            filas.add(new Fila(titulo, subtitulo,
                     (esIngreso ? "+" : "-") + Formato.dinero(m.monto()),
                     esIngreso ? Colores.VERDE : Colores.ROJO, m));
             if (esIngreso) ingresos += m.monto(); else gastos += m.monto();
@@ -146,12 +153,14 @@ public class MovimientosFragment extends BaseFragment {
         final EditText fecha = f.fecha("Fecha", LocalDate.now());
         final EditText detalle = f.texto("Detalle (opcional)", false);
         final EditText monto = f.texto("Monto", true);
+        final DialogoFactura.Campo factura = new DialogoFactura.Campo(requireContext(), f, monto);
 
         tipo.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> padre, View vista, int posicion, long id) {
                 Tipo t = posicion == 0 ? Tipo.GASTO : Tipo.INGRESO;
                 categoria.setAdapter(Formulario.adaptador(requireContext(), datos.categoriasDe(t)));
+                factura.setVisible(t == Tipo.GASTO);   // la factura es solo para gastos
             }
 
             @Override
@@ -171,8 +180,9 @@ public class MovimientosFragment extends BaseFragment {
             }
             if (valor <= 0) return "El monto debe ser mayor que 0.";
             Tipo t = tipo.getSelectedItemPosition() == 0 ? Tipo.GASTO : Tipo.INGRESO;
-            datos.agregarMovimiento(new Movimiento(dia, t, (String) cat,
-                    Formato.limpiar(detalle.getText().toString()), valor));
+            Movimiento nuevo = new Movimiento(dia, t, (String) cat, Formato.limpiar(detalle.getText().toString()), valor);
+            datos.agregarMovimiento(nuevo);
+            if (t == Tipo.GASTO) datos.setFactura(nuevo.id(), factura.getFactura());
             cambiaron();
             return null;
         });

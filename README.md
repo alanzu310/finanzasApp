@@ -4,7 +4,8 @@ Aplicación para gestionar finanzas personales, en Java: **escritorio** (Swing) 
 
 Permite registrar ingresos y gastos con categorías propias, buscar por mes y día, definir estimados mensuales
 (con sugerencia a partir del historial), llevar metas de ahorro y analizar tarjetas de crédito
-(pago mínimo, recomendado y simulación de intereses).
+(pago mínimo, recomendado y simulación de intereses). Cada gasto o compra con tarjeta puede llevar su **factura**
+(número, comercio y detalle de productos; el monto se calcula como la suma del detalle).
 
 | Carpeta | Contenido | Cómo abrirlo |
 |---|---|---|
@@ -18,7 +19,7 @@ Cada carpeta tiene su propio `README.md` con instrucciones de compilación y eje
 Ambas versiones comparten la misma arquitectura por capas y la misma lógica de negocio:
 
 ```
-modelo/     Datos (Movimiento, Categoria, Meta, Tarjeta, CompraTarjeta, Operacion, ...)
+modelo/     Datos (Movimiento, Categoria, Meta, Tarjeta, CompraTarjeta, Operacion, Factura, ...)
 datos/      Estado en memoria, almacenamiento en CSV y copias .zip para pasar datos entre equipos
 servicio/   Cálculos (tarjetas, estimados, resúmenes) y combinación de datos, sin interfaz gráfica
 util/       Formato y conversión
@@ -37,8 +38,9 @@ Las dos versiones guardan sus datos por separado. Para pasarlos de una a otra se
 3. En el otro equipo: **Importar copia** y elige qué hacer:
    - **Combinar con mis datos** (recomendado): agrega lo que falta y **no borra nada** de lo que ya tienes.
      Cada registro tiene un id único, así que importar la misma copia dos veces no duplica nada; lo que se
-     eliminó en un equipo también se elimina en el otro; las compras, pagos y abonos nuevos actualizan el saldo
-     de la tarjeta o lo ahorrado en la meta. Las tarjetas y metas con el mismo nombre se consideran la misma.
+     eliminó en un equipo también se elimina en el otro; las facturas viajan con su gasto; las compras, pagos
+     y abonos nuevos actualizan el saldo de la tarjeta o lo ahorrado en la meta. Las tarjetas y metas con el
+     mismo nombre se consideran la misma.
    - **Reemplazar todo**: los datos quedan exactamente iguales a los de la copia.
 
 Antes de importar se guarda automáticamente un respaldo (se conservan los 10 últimos) y

@@ -8,7 +8,11 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -23,7 +27,7 @@ public class AlmacenCsv {
     /** Archivos que forman los datos (también son las entradas de una copia exportada). */
     public static final List<String> ARCHIVOS = Arrays.asList("movimientos.csv", "metas.csv",
             "abonos_metas.csv", "categorias.csv", "estimados.csv", "tarjetas.csv", "compras_tarjetas.csv",
-            "pagos_tarjetas.csv", "eliminados.csv");
+            "pagos_tarjetas.csv", "facturas.csv", "items_facturas.csv", "eliminados.csv");
 
     private static final String SEP = ";";
 
@@ -44,6 +48,7 @@ public class AlmacenCsv {
      */
     public int cargar(DatosFinanzas datos) throws IOException {
         int malas = 0;
+        Map<String, Factura> facturasLeidas = new LinkedHashMap<>();
         malas += Math.max(0, leer("movimientos.csv", c -> datos.agregarMovimiento(new Movimiento(
                 LocalDate.parse(c[0]), Tipo.valueOf(c[1]), c[2], c[3], Double.parseDouble(c[4]), id(c, 5)))));
         malas += Math.max(0, leer("metas.csv", c -> datos.agregarMeta(
@@ -59,6 +64,10 @@ public class AlmacenCsv {
                 new CompraTarjeta(id(c, 4), LocalDate.parse(c[1]), c[2], Double.parseDouble(c[3])))));
         malas += Math.max(0, leer("pagos_tarjetas.csv", c -> buscarTarjeta(datos, c[0]).cargarPago(
                 new Operacion(id(c, 3), LocalDate.parse(c[1]), Double.parseDouble(c[2])))));
+        malas += Math.max(0, leer("facturas.csv", c -> facturasLeidas.put(c[0], new Factura(c[1], c[2]))));
+        malas += Math.max(0, leer("items_facturas.csv", c -> facturasLeidas.get(c[0]).agregarItem(
+                new ItemFactura(c[1], Double.parseDouble(c[2])))));
+        for (Map.Entry<String, Factura> e : facturasLeidas.entrySet()) datos.setFactura(e.getKey(), e.getValue());
         malas += Math.max(0, leer("eliminados.csv", c -> datos.agregarEliminado(c[0])));
 
         int r = leer("categorias.csv", c -> datos.agregarCategoria(new Categoria(Tipo.valueOf(c[0]), c[1])));
@@ -103,6 +112,20 @@ public class AlmacenCsv {
         }
         escribir("compras_tarjetas.csv", compras);
         escribir("pagos_tarjetas.csv", pagos);
+        // Solo las facturas de gastos y compras que siguen existiendo
+        Set<String> conFactura = new HashSet<>();
+        for (Movimiento m : d.getMovimientos()) conFactura.add(m.id());
+        for (Tarjeta t : d.getTarjetas()) for (CompraTarjeta c : t.getCompras()) conFactura.add(c.id());
+        List<String> facturas = new ArrayList<>(), items = new ArrayList<>();
+        for (Map.Entry<String, Factura> e : d.getFacturas().entrySet()) {
+            if (!conFactura.contains(e.getKey())) continue;
+            Factura f = e.getValue();
+            facturas.add(String.join(SEP, e.getKey(), campo(f.getNumero()), campo(f.getComercio())));
+            for (ItemFactura i : f.getItems())
+                items.add(String.join(SEP, e.getKey(), campo(i.getDescripcion()), String.valueOf(i.getMonto())));
+        }
+        escribir("facturas.csv", facturas);
+        escribir("items_facturas.csv", items);
         escribir("eliminados.csv", new ArrayList<>(d.getEliminados()));
     }
 

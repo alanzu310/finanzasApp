@@ -14,6 +14,7 @@ src/main/java/finanzas/
 ├── Main.java                      Punto de entrada: carga los datos y abre la ventana
 ├── modelo/                        Qué datos maneja la aplicación (sin lógica de pantalla ni de archivos)
 │   ├── Tipo, Movimiento, Categoria, Estimado, Escenario, CompraTarjeta, Operacion
+│   ├── Factura, ItemFactura       Factura de un gasto: número, comercio y detalle de productos
 │   └── Meta, Tarjeta              Clases con estado y validaciones
 ├── datos/                         Dónde viven y cómo se guardan los datos
 │   ├── DatosFinanzas              Estado en memoria + operaciones (agregar, quitar, consultar)
@@ -22,6 +23,7 @@ src/main/java/finanzas/
 ├── servicio/                      Lógica de negocio (cálculos), sin Swing
 │   ├── CalculadoraTarjeta         Pago mínimo, cuota fija, simulación de deuda
 │   ├── InformeTarjeta             Texto de análisis de una tarjeta
+│   ├── InformeFactura             Texto con el detalle de una factura
 │   ├── ServicioTarjetas           Pago de tarjeta: baja el saldo y lo anota como gasto del mes
 │   ├── CombinadorDatos            Combina una copia importada con los datos actuales sin borrar nada
 │   ├── EstimadorHistorico         Estimado sugerido = promedio de meses anteriores
@@ -33,7 +35,7 @@ src/main/java/finanzas/
     ├── VentanaPrincipal           Arma las pestañas; guarda y refresca al cambiar los datos
     ├── PanelBase                  Clase base de todas las pestañas
     ├── PanelMovimientos / PanelMes / PanelResumen / PanelMetas / PanelTarjetas / PanelCategorias
-    └── Dialogos, Tablas, TextosAyuda
+    └── Dialogos, Tablas, TextosAyuda, EditorFactura
 src/test/java/finanzas/
 └── PruebasLogica.java             Pruebas de modelo, servicios y almacenamiento (sin librerías)
 ```

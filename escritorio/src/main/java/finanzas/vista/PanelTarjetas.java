@@ -2,6 +2,7 @@ package finanzas.vista;
 
 import finanzas.datos.DatosFinanzas;
 import finanzas.modelo.CompraTarjeta;
+import finanzas.modelo.Factura;
 import finanzas.modelo.Tarjeta;
 import finanzas.servicio.CalculadoraTarjeta;
 import finanzas.servicio.InformeTarjeta;
@@ -106,10 +107,14 @@ public class PanelTarjetas extends PanelBase {
         Tarjeta t = tarjetaSeleccionada();
         if (t == null) { Dialogos.aviso(this, "Selecciona una tarjeta de la tabla."); return; }
         JTextField descripcion = new JTextField(20), monto = new JTextField(10);
+        EditorFactura.Boton factura = new EditorFactura.Boton(monto);
         if (!Dialogos.formulario(this, "Registrar compra en " + t.getNombre(),
-                new String[]{"Descripción del gasto:", "Monto:"}, new JComponent[]{descripcion, monto})) return;
+                new String[]{"Descripción del gasto:", "Monto:", "Factura (opcional):"},
+                new JComponent[]{descripcion, monto, factura})) return;
         try {
-            t.registrarCompra(LocalDate.now(), Formato.limpiar(descripcion.getText()), Formato.parsear(monto.getText()));
+            CompraTarjeta compra = t.registrarCompra(LocalDate.now(), Formato.limpiar(descripcion.getText()),
+                    Formato.parsear(monto.getText()));
+            datos.setFactura(compra.id(), factura.getFactura());
         } catch (Exception ex) {
             Dialogos.aviso(this, "Monto inválido: debe ser un número mayor que 0.");
             return;
@@ -141,17 +146,29 @@ public class PanelTarjetas extends PanelBase {
                     "Aún no hay compras registradas en esta tarjeta.\nUsa «Registrar compra» para añadir una.");
             return;
         }
-        DefaultTableModel detalle = Tablas.soloLectura("Fecha", "Descripción", "Monto");
+        DefaultTableModel detalle = Tablas.soloLectura("Fecha", "Descripción", "Monto", "Factura");
         double total = 0;
         for (CompraTarjeta c : compras) {
+            Factura f = datos.getFactura(c.id());
             detalle.addRow(new Object[]{c.fecha(), c.descripcion().isBlank() ? "(sin descripción)" : c.descripcion(),
-                    Formato.dinero(c.monto())});
+                    Formato.dinero(c.monto()), f == null ? "" : f.resumen()});
             total += c.monto();
         }
         JTable tablaDetalle = new JTable(detalle);
-        tablaDetalle.getColumnModel().getColumn(1).setPreferredWidth(300);
+        tablaDetalle.getColumnModel().getColumn(1).setPreferredWidth(220);
+        tablaDetalle.getColumnModel().getColumn(3).setPreferredWidth(220);
+        tablaDetalle.setToolTipText("Doble clic en una compra para ver su factura");
+        tablaDetalle.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                int fila = tablaDetalle.rowAtPoint(e.getPoint());
+                if (e.getClickCount() == 2 && fila >= 0) {
+                    CompraTarjeta c = compras.get(fila);
+                    EditorFactura.ver(tablaDetalle, datos.getFactura(c.id()), c.monto());
+                }
+            }
+        });
         JScrollPane scroll = new JScrollPane(tablaDetalle);
-        scroll.setPreferredSize(new Dimension(520, 260));
+        scroll.setPreferredSize(new Dimension(680, 260));
         JPanel panel = new JPanel(new BorderLayout(0, 8));
         panel.add(scroll, BorderLayout.CENTER);
         panel.add(new JLabel(compras.size() + " compra(s)  ·  Total: " + Formato.dinero(total)), BorderLayout.SOUTH);

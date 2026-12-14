@@ -45,6 +45,7 @@ public class PruebasLogica {
         pruebasAlmacen();
         pruebasCopia();
         pruebasCombinar();
+        pruebasFacturas();
         System.out.println(total + " comprobaciones, " + fallos + " fallo(s)");
         System.exit(fallos == 0 ? 0 : 1);
     }
@@ -380,5 +381,69 @@ public class PruebasLogica {
 
     private static boolean lanzaIO(AccionIO accion) {
         try { accion.ejecutar(); return false; } catch (java.io.IOException e) { return true; }
+    }
+
+    static void pruebasFacturas() throws Exception {
+        Factura f = new Factura(" 001-123 ", "Supermaxi");
+        f.agregarItem(new ItemFactura("Arroz", 2.35));
+        f.agregarItem(new ItemFactura("Leche", 1.10));
+        f.agregarItem(new ItemFactura("Pan", 0.7));
+        verificar("el total es la suma del detalle", f.total() == 4.15);
+        verificar("el número se guarda sin espacios", f.getNumero().equals("001-123"));
+        verificar("resumen de la factura", f.resumen().equals("N.º 001-123 · Supermaxi · 3 productos"));
+        verificar("un producto sin nombre se rechaza", lanza(() -> new ItemFactura(" ", 1)));
+        verificar("un producto sin monto se rechaza", lanza(() -> new ItemFactura("Pan", 0)));
+        verificar("el informe muestra productos y total", InformeFactura.generar(f, 4.15).contains("Leche")
+                && InformeFactura.generar(f, 4.15).contains("4.15"));
+        Factura c = f.copia();
+        c.quitarItem(0);
+        verificar("editar una copia no cambia la original", f.getItems().size() == 3 && c.getItems().size() == 2);
+        verificar("una factura vacía no se guarda", new Factura("", " ").estaVacia());
+
+        // Guardar y cargar, en un gasto y en una compra con tarjeta
+        DatosFinanzas a = new DatosFinanzas();
+        Movimiento gasto = new Movimiento(LocalDate.of(2026, 12, 1), Tipo.GASTO, "Comida", "Compras", f.total());
+        a.agregarMovimiento(gasto);
+        a.setFactura(gasto.id(), f);
+        Tarjeta visa = new Tarjeta("Visa", 2000, 16.77, 0, 3, 6);
+        CompraTarjeta zapatos = visa.registrarCompra(LocalDate.of(2026, 12, 2), "Zapatos", 60);
+        Factura soloDetalle = new Factura("", "");
+        soloDetalle.agregarItem(new ItemFactura("Zapatos; talla 40", 60));
+        a.setFactura(zapatos.id(), soloDetalle);
+        a.agregarTarjeta(visa);
+        a.setFactura("no-existe", new Factura("9", "Huérfana"));
+        a.setFactura(gasto.id(), f);
+        Path dir = Files.createTempDirectory("finanzas-facturas");
+        new AlmacenCsv(dir).guardar(a);
+        DatosFinanzas b = new DatosFinanzas();
+        verificar("las facturas se cargan sin líneas dañadas", new AlmacenCsv(dir).cargar(b) == 0);
+        Factura fb = b.getFactura(gasto.id());
+        verificar("la factura del gasto se conserva", fb != null && fb.getComercio().equals("Supermaxi")
+                && fb.getItems().size() == 3 && fb.total() == 4.15);
+        Factura zb = b.getFactura(zapatos.id());
+        verificar("la factura de la compra se conserva aunque solo tenga detalle", zb != null
+                && zb.getItems().get(0).getDescripcion().equals("Zapatos  talla 40"));
+        verificar("las facturas sin gasto no se guardan", b.getFactura("no-existe") == null);
+
+        // Eliminar el gasto o la tarjeta elimina sus facturas
+        b.eliminarMovimiento(b.getMovimientos().get(0));
+        b.eliminarTarjeta(b.getTarjetas().get(0));
+        verificar("eliminar quita la factura", b.getFacturas().isEmpty());
+
+        // Combinar: la factura viaja con el gasto, y llega a un gasto que ya existía sin factura
+        DatosFinanzas pc = new DatosFinanzas();
+        Movimiento sinFactura = new Movimiento(gasto.fecha(), gasto.tipo(), gasto.categoria(), gasto.descripcion(),
+                gasto.monto(), gasto.id());
+        pc.agregarMovimiento(sinFactura);
+        CombinadorDatos.Resultado r = CombinadorDatos.combinar(pc, copia(a));
+        verificar("combinar pasa las facturas", r.facturas == 2 && pc.getFactura(gasto.id()) != null
+                && pc.getFactura(zapatos.id()) != null);
+        verificar("combinar otra vez no las cuenta de nuevo", !CombinadorDatos.combinar(pc, copia(a)).huboCambios());
+        DatosFinanzas manual = new DatosFinanzas();   // mismo gasto anotado a mano (otro id)
+        manual.agregarMovimiento(new Movimiento(gasto.fecha(), gasto.tipo(), gasto.categoria(), gasto.descripcion(),
+                gasto.monto()));
+        CombinadorDatos.combinar(manual, copia(a));
+        verificar("la factura pasa al gasto equivalente anotado a mano",
+                manual.getFactura(manual.getMovimientos().get(0).id()) != null && manual.getMovimientos().size() == 1);
     }
 }

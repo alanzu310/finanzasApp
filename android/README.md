@@ -23,7 +23,9 @@ pruebas/PruebasLogica.java           Pruebas del núcleo (se ejecutan en el PC, 
 ```
 
 ## Cómo se usa en el teléfono
-- Botón **+**: agrega un movimiento, meta, tarjeta o categoría.
+- Botón **+**: agrega un movimiento, meta, tarjeta o categoría. En un gasto (y en una compra con tarjeta),
+  **Factura y detalle** permite anotar el número de factura, el comercio y los productos; el monto es la suma.
+- **Tocar** un gasto: ver su factura.
 - **Mantener pulsado** un elemento: eliminarlo.
 - **Tocar** una meta: abonar. **Tocar** una tarjeta: ver análisis y registrar pagos o compras
   (un pago se anota también como gasto del mes).
