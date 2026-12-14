@@ -46,6 +46,7 @@ public class PruebasLogica {
         pruebasCopia();
         pruebasCombinar();
         pruebasFacturas();
+        pruebasInicio();
         System.out.println(total + " comprobaciones, " + fallos + " fallo(s)");
         System.exit(fallos == 0 ? 0 : 1);
     }
@@ -381,6 +382,42 @@ public class PruebasLogica {
 
     private static boolean lanzaIO(AccionIO accion) {
         try { accion.ejecutar(); return false; } catch (java.io.IOException e) { return true; }
+    }
+
+    static void pruebasInicio() {
+        DatosFinanzas d = new DatosFinanzas();
+        d.agregarMovimiento(mov(2026, 11, 28, Tipo.INGRESO, "Sueldo", 480));
+        d.agregarMovimiento(mov(2026, 12, 1, Tipo.INGRESO, "Sueldo", 480));
+        d.agregarMovimiento(mov(2026, 12, 5, Tipo.GASTO, "Transporte", 25));
+        d.agregarMovimiento(mov(2026, 12, 14, Tipo.GASTO, "Comida", 86.4));
+        d.agregarMovimiento(mov(2026, 12, 12, Tipo.GASTO, "Ocio", 12));
+        d.agregarMovimiento(mov(2026, 12, 3, Tipo.GASTO, "Comida", 20));
+        d.agregarMovimiento(mov(2026, 12, 14, Tipo.GASTO, "Ocio", 5));
+        YearMonth dic = YearMonth.of(2026, 12);
+
+        ResumenInicio r = ResumenInicio.de(d, dic, 4);
+        verificar("inicio: ingresos solo del mes", cerca(r.ingresos(), 480));
+        verificar("inicio: gastos del mes", cerca(r.gastos(), 148.4));
+        verificar("inicio: balance", cerca(r.balance(), 331.6));
+        verificar("inicio: categorías de mayor a menor",
+                List.copyOf(r.gastosPorCategoria().keySet()).equals(List.of("Comida", "Transporte", "Ocio")));
+        verificar("inicio: suma por categoría", cerca(r.gastosPorCategoria().get("Comida"), 106.4));
+        verificar("inicio: mayor categoría", cerca(r.mayorCategoria(), 106.4));
+        verificar("inicio: máximo de movimientos", r.ultimos().size() == 4);
+        verificar("inicio: más reciente primero (último registrado a igual fecha)",
+                r.ultimos().get(0).monto() == 5 && r.ultimos().get(1).monto() == 86.4);
+        verificar("inicio: luego por fecha", r.ultimos().get(2).monto() == 12 && r.ultimos().get(3).monto() == 25);
+        verificar("inicio: sin estimado", !r.tieneEstimado() && r.porcentajeDelEstimado() == 0);
+
+        d.setEstimado(dic, new Estimado(1000, 200));
+        ResumenInicio conEstimado = ResumenInicio.de(d, dic, 10);
+        verificar("inicio: con estimado", conEstimado.tieneEstimado() && cerca(conEstimado.gastoEstimado(), 200));
+        verificar("inicio: porcentaje del estimado", conEstimado.porcentajeDelEstimado() == 74);
+        verificar("inicio: todos los del mes", conEstimado.ultimos().size() == 6);
+
+        ResumenInicio vacio = ResumenInicio.de(d, YearMonth.of(2027, 1), 8);
+        verificar("inicio: mes vacío", vacio.gastos() == 0 && vacio.ultimos().isEmpty()
+                && vacio.gastosPorCategoria().isEmpty() && vacio.mayorCategoria() == 1);
     }
 
     static void pruebasFacturas() throws Exception {

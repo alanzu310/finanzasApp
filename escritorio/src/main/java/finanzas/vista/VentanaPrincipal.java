@@ -7,7 +7,11 @@ import finanzas.servicio.CombinadorDatos;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,15 +20,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Ventana principal: arma las pestañas y coordina el guardado y la actualización de todos los paneles.
+ * Ventana principal: arma el menú lateral con las secciones y coordina el guardado y la actualización de todos los paneles.
  */
 public class VentanaPrincipal extends JFrame {
     private final DatosFinanzas datos;
     private final AlmacenCsv almacen;
     private final List<PanelBase> paneles = new ArrayList<>();
+    private final CardLayout tarjetas = new CardLayout();
+    private final JPanel vistas = new JPanel(tarjetas);
+    private final JPanel menu = new JPanel();
+    private final Map<String, Estilo.BotonPlano> botonesMenu = new LinkedHashMap<>();
 
     public VentanaPrincipal(DatosFinanzas datos, AlmacenCsv almacen) {
         super("Mis Finanzas");
@@ -32,44 +42,112 @@ public class VentanaPrincipal extends JFrame {
         this.almacen = almacen;
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1000, 680);
+        setSize(1200, 760);
         setMinimumSize(new Dimension(980, 600));
         setLocationRelativeTo(null);
 
         Runnable alCambiarDatos = this::guardarYRefrescar;
-        JTabbedPane pestanas = new JTabbedPane();
-        agregarPestana(pestanas, "Movimientos", new PanelMovimientos(datos, alCambiarDatos));
-        agregarPestana(pestanas, "Mes y estimados", new PanelMes(datos, alCambiarDatos));
-        agregarPestana(pestanas, "Resumen", new PanelResumen(datos, alCambiarDatos));
-        agregarPestana(pestanas, "Metas de ahorro", new PanelMetas(datos, alCambiarDatos));
-        agregarPestana(pestanas, "Tarjetas de crédito", new PanelTarjetas(datos, alCambiarDatos));
-        agregarPestana(pestanas, "Categorías", new PanelCategorias(datos, alCambiarDatos));
-        add(pestanas);
-        setJMenuBar(crearMenu());
+        PanelMovimientos movimientos = new PanelMovimientos(datos, alCambiarDatos);
+        PanelInicio inicio = new PanelInicio(datos, alCambiarDatos,
+                () -> { mostrar("Movimientos"); movimientos.prepararGasto(); },
+                () -> mostrar("Movimientos"));
 
+        crearMenuLateral();
+        agregarVista("Inicio", Estilo.iconoInicio(), inicio, false);
+        agregarVista("Movimientos", Estilo.iconoMovimientos(), movimientos, true);
+        agregarVista("Mes y estimados", Estilo.iconoMes(), new PanelMes(datos, alCambiarDatos), true);
+        agregarVista("Resumen", Estilo.iconoResumen(), new PanelResumen(datos, alCambiarDatos), true);
+        agregarVista("Metas de ahorro", Estilo.iconoMetas(), new PanelMetas(datos, alCambiarDatos), true);
+        agregarVista("Tarjetas de crédito", Estilo.iconoTarjetas(), new PanelTarjetas(datos, alCambiarDatos), true);
+        agregarVista("Categorías", Estilo.iconoCategorias(), new PanelCategorias(datos, alCambiarDatos), true);
+        agregarAccionesDeDatos();
+
+        add(menu, BorderLayout.WEST);
+        add(vistas, BorderLayout.CENTER);
+        mostrar("Inicio");
         refrescarTodo();
+        // Al abrir, el foco va al contenido (no a un botón del menú, que mostraría su recuadro de foco)
+        vistas.setFocusable(true);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowOpened(java.awt.event.WindowEvent e) { vistas.requestFocusInWindow(); }
+        });
     }
 
-    private JMenuBar crearMenu() {
-        JMenuItem exportar = new JMenuItem("Exportar copia de mis datos…");
-        JMenuItem importar = new JMenuItem("Importar copia (por ejemplo, del celular)…");
-        JMenuItem deshacer = new JMenuItem("Deshacer la última importación");
+    // ---------- Menú lateral ----------
+
+    private void crearMenuLateral() {
+        menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
+        menu.setBackground(Estilo.AZUL);
+        menu.setBorder(BorderFactory.createEmptyBorder(28, 16, 20, 16));
+        menu.setPreferredSize(new Dimension(220, 0));
+        JLabel nombre = Estilo.etiqueta("Mis Finanzas", Font.BOLD, 22f, Color.WHITE);
+        nombre.setBorder(BorderFactory.createEmptyBorder(0, 10, 24, 0));
+        menu.add(nombre);
+    }
+
+    private Estilo.BotonPlano botonMenu(String texto, Icon icono, float tamano) {
+        Estilo.BotonPlano b = new Estilo.BotonPlano(texto, icono, null, Estilo.AZUL_CLARO_TEXTO, 20);
+        b.setFont(Estilo.fuente(Font.PLAIN, tamano));
+        b.setFondoHover(new Color(255, 255, 255, 22));
+        b.setBorder(BorderFactory.createEmptyBorder(11, 12, 11, 12));
+        b.setAlignmentX(LEFT_ALIGNMENT);
+        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, b.getPreferredSize().height));
+        return b;
+    }
+
+    /** Agrega una sección: su botón en el menú y su panel (con título si es una de las pantallas clásicas). */
+    private void agregarVista(String nombre, Icon icono, PanelBase panel, boolean conTitulo) {
+        Estilo.BotonPlano b = botonMenu(nombre, icono, 14f);
+        b.addActionListener(e -> mostrar(nombre));
+        botonesMenu.put(nombre, b);
+        menu.add(b);
+        menu.add(Box.createVerticalStrut(4));
+        paneles.add(panel);
+        if (conTitulo) {
+            JLabel titulo = Estilo.etiqueta(nombre, Font.BOLD, 22f, Estilo.TEXTO);
+            titulo.setBorder(BorderFactory.createEmptyBorder(16, 16, 4, 16));
+            JPanel conCabecera = new JPanel(new BorderLayout());
+            conCabecera.add(titulo, BorderLayout.NORTH);
+            conCabecera.add(panel, BorderLayout.CENTER);
+            vistas.add(conCabecera, nombre);
+        } else {
+            vistas.add(panel, nombre);
+        }
+    }
+
+    private void agregarAccionesDeDatos() {
+        menu.add(Box.createVerticalGlue());
+        JSeparator linea = new JSeparator();
+        linea.setForeground(new Color(255, 255, 255, 60));
+        linea.setBackground(Estilo.AZUL);
+        linea.setMaximumSize(new Dimension(Integer.MAX_VALUE, 2));
+        linea.setAlignmentX(LEFT_ALIGNMENT);
+        menu.add(linea);
+        menu.add(Box.createVerticalStrut(10));
+        Estilo.BotonPlano exportar = botonMenu("Exportar copia", null, 13f);
+        Estilo.BotonPlano importar = botonMenu("Importar copia", null, 13f);
+        Estilo.BotonPlano deshacer = botonMenu("Deshacer importación", null, 13f);
+        exportar.setToolTipText("Guarda un .zip con tus datos para pasarlos al celular u otro equipo");
+        importar.setToolTipText("Abre una copia (por ejemplo, del celular) para combinarla o reemplazar tus datos");
+        deshacer.setToolTipText("Vuelve a como estaban tus datos antes de la última importación");
         exportar.addActionListener(e -> exportarCopia());
         importar.addActionListener(e -> importarCopia());
         deshacer.addActionListener(e -> deshacerImportacion());
-        JMenu menu = new JMenu("Datos");
         menu.add(exportar);
         menu.add(importar);
-        menu.addSeparator();
         menu.add(deshacer);
-        JMenuBar barra = new JMenuBar();
-        barra.add(menu);
-        return barra;
     }
 
-    private void agregarPestana(JTabbedPane pestanas, String titulo, PanelBase panel) {
-        pestanas.addTab(titulo, panel);
-        paneles.add(panel);
+    /** Muestra una sección y marca su botón como activo. */
+    private void mostrar(String nombre) {
+        tarjetas.show(vistas, nombre);
+        botonesMenu.forEach((n, b) -> {
+            boolean activo = n.equals(nombre);
+            b.setFondo(activo ? new Color(255, 255, 255, 36) : null);
+            b.setForeground(activo ? Color.WHITE : Estilo.AZUL_CLARO_TEXTO);
+            b.setFont(Estilo.fuente(activo ? Font.BOLD : Font.PLAIN, 14f));
+            b.getAccessibleContext().setAccessibleDescription(activo ? "Sección actual" : null);
+        });
     }
 
     private void refrescarTodo() {
@@ -99,7 +177,7 @@ public class VentanaPrincipal extends JFrame {
             return;
         }
         Dialogos.info(this, "Copia exportada", "Se guardó la copia en:\n" + archivo
-                + "\n\nPásala al otro equipo (correo, Drive, cable…) y ábrela con «Datos → Importar copia».");
+                + "\n\nPásala al otro equipo (correo, Drive, cable…) y ábrela con «Importar copia» (en el celular, menú ⋮).");
     }
 
     private void importarCopia() {
@@ -118,7 +196,7 @@ public class VentanaPrincipal extends JFrame {
                         + "• Combinar: agrega lo que no tengas aquí y conserva todo lo que ya tienes.\n"
                         + "• Reemplazar todo: tus datos actuales quedan iguales a los de la copia.\n\n"
                         + "En los dos casos se guarda antes un respaldo de tus datos actuales\n"
-                        + "y puedes volver atrás con «Datos → Deshacer la última importación».",
+                        + "y puedes volver atrás con «Deshacer importación» (al pie del menú lateral).",
                 "Importar copia", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opciones, opciones[0]);
         if (eleccion != 0 && eleccion != 1) return;
         try {

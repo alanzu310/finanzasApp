@@ -33,6 +33,8 @@ public class PanelMovimientos extends PanelBase {
     private final List<Movimiento> visibles = new ArrayList<>();
     /** true mientras se modifican los combos por código, para que sus listeners no reaccionen. */
     private boolean actualizando = false;
+    /** Campo donde empieza a escribir quien llega desde «Registrar gasto» del inicio. */
+    private JTextField campoDetalle;
 
     public PanelMovimientos(DatosFinanzas datos, Runnable alCambiarDatos) {
         super(datos, alCambiarDatos);
@@ -54,12 +56,19 @@ public class PanelMovimientos extends PanelBase {
         add(crearZonaInferior(), BorderLayout.SOUTH);
     }
 
+    /** Deja el formulario listo para escribir un gasto (lo usa el botón «Registrar gasto» del inicio). */
+    public void prepararGasto() {
+        tipoCb.setSelectedItem(Tipo.GASTO);
+        campoDetalle.requestFocusInWindow();
+    }
+
     // ---------- Construcción de la interfaz ----------
 
     /** El formulario va en dos filas para que los botones se vean aunque la ventana sea angosta. */
     private JPanel[] crearFormulario() {
         JTextField fecha = new JTextField(LocalDate.now().toString(), 8);
         JTextField detalle = new JTextField(12);
+        campoDetalle = detalle;
         JTextField monto = new JTextField(7);
         EditorFactura.Boton factura = new EditorFactura.Boton(monto);
         JButton agregar = new JButton("Agregar");

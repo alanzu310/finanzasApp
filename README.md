@@ -33,7 +33,7 @@ vista/      Interfaz (Swing en escritorio; fragmentos en Android)
 
 Las dos versiones guardan sus datos por separado. Para pasarlos de una a otra se usa una **copia** (un archivo `.zip`):
 
-1. En el equipo de origen: **Exportar copia de mis datos** (en el computador, menú *Datos*; en el celular, menú ⋮).
+1. En el equipo de origen: **Exportar copia de mis datos** (en el computador, al pie del menú lateral; en el celular, menú ⋮).
 2. Pasa el archivo al otro equipo (correo, Google Drive, WhatsApp, cable…).
 3. En el otro equipo: **Importar copia** y elige qué hacer:
    - **Combinar con mis datos** (recomendado): agrega lo que falta y **no borra nada** de lo que ya tienes.
