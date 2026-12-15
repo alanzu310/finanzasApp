@@ -34,6 +34,11 @@ pruebas/PruebasLogica.java           Pruebas del núcleo (se ejecutan en el PC, 
 - Menú ⋮: **Exportar copia**, **Importar copia** (combinar o reemplazar), **Recuperar el último respaldo** y **Borrar todos los datos**
   (pide escribir BORRAR), para pasar los datos al computador y viceversa. Ver el README principal.
 
+## Ícono
+El logo de la app está en `app/src/main/res/mipmap-*`: un ícono adaptable (`mipmap-anydpi-v26`, logo sobre
+fondo negro `ic_launcher_background`) que el teléfono recorta en círculo, cuadrado o gota según su estilo, y
+las versiones PNG `ic_launcher` / `ic_launcher_round` para lanzadores que no usan íconos adaptables.
+
 ## Datos
 Se guardan en el almacenamiento interno privado de la app (`files/finanzas/*.csv`).
 Para pasarlos a la versión de escritorio (o traerlos de ella) se usa el menú ⋮ → Exportar / Importar copia.
