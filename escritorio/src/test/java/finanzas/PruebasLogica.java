@@ -46,6 +46,7 @@ public class PruebasLogica {
         pruebasCopia();
         pruebasCombinar();
         pruebasFacturas();
+        pruebasBorrarTodo();
         pruebasInicio();
         System.out.println(total + " comprobaciones, " + fallos + " fallo(s)");
         System.exit(fallos == 0 ? 0 : 1);
@@ -418,6 +419,35 @@ public class PruebasLogica {
         ResumenInicio vacio = ResumenInicio.de(d, YearMonth.of(2027, 1), 8);
         verificar("inicio: mes vacío", vacio.gastos() == 0 && vacio.ultimos().isEmpty()
                 && vacio.gastosPorCategoria().isEmpty() && vacio.mayorCategoria() == 1);
+    }
+
+    static void pruebasBorrarTodo() throws Exception {
+        DatosFinanzas d = new DatosFinanzas();
+        d.cargarCategoriasPorDefecto();
+        int categoriasBase = d.getCategorias().size();
+        d.agregarCategoria(new Categoria(Tipo.GASTO, "Mascotas"));
+        Movimiento m = new Movimiento(LocalDate.of(2026, 3, 2), Tipo.GASTO, "Comida", "Pan", 2);
+        d.agregarMovimiento(m);
+        Movimiento borrado = new Movimiento(LocalDate.of(2026, 3, 3), Tipo.GASTO, "Comida", "Leche", 1);
+        d.agregarMovimiento(borrado);
+        d.eliminarMovimiento(borrado);
+        d.setFactura(m.id(), new Factura("1", "Tienda"));
+        d.agregarMeta(new Meta("Viaje", 100, 0));
+        d.agregarTarjeta(new Tarjeta("Visa", 1000, 12, 50, 3, 6));
+        d.setEstimado(YearMonth.of(2026, 3), new Estimado(100, 50));
+
+        DatosFinanzas copia = new DatosFinanzas();
+        copia.reemplazarCon(d);
+        d.borrarTodo();
+        verificar("borrar todo deja sin movimientos, metas ni tarjetas", d.getMovimientos().isEmpty()
+                && d.getMetas().isEmpty() && d.getTarjetas().isEmpty());
+        verificar("borrar todo quita facturas y estimados",
+                d.getFactura(m.id()) == null && d.getEstimado(YearMonth.of(2026, 3)).isEmpty());
+        verificar("borrar todo vuelve a las categorías por defecto", d.getCategorias().size() == categoriasBase);
+        verificar("borrar todo olvida lo eliminado antes", d.getEliminados().isEmpty());
+        CombinadorDatos.combinar(d, copia);
+        verificar("después de borrar todo, importar una copia trae sus datos completos",
+                d.getMovimientos().size() == 1 && d.getMetas().size() == 1 && d.getTarjetas().size() == 1);
     }
 
     static void pruebasFacturas() throws Exception {

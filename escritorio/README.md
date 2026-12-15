@@ -7,7 +7,8 @@ Los datos se guardan en archivos CSV dentro de `~/.finanzas/` (en Windows: `C:\U
 La ventana tiene un menú lateral con las secciones. Al abrirla se ve el **Inicio**: totales del mes elegido,
 cuánto llevas gastado del estimado, gastos por categoría y los últimos movimientos (haz clic en un gasto
 con factura para desplegar su detalle). Los botones **Exportar copia**, **Importar copia** y
-**Deshacer importación**, al pie del menú lateral, sirven para pasar los datos al celular y viceversa.
+**Recuperar respaldo**, al pie del menú lateral, sirven para pasar los datos al celular y viceversa;
+**Borrar todos los datos** elimina todo (pide escribir BORRAR y guarda antes un respaldo).
 Todas las secciones comparten el mismo estilo (tarjetas blancas, botones planos, tablas limpias); en
 **Tarjetas de crédito** cada tarjeta se dibuja como una tarjeta real y un control deslizante simula cuánto
 pagar cada mes (doble clic en una tarjeta muestra el detalle de sus gastos)

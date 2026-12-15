@@ -99,7 +99,15 @@ public class FinanzasViewModel extends AndroidViewModel {
         return mensaje;
     }
 
-    /** El respaldo guardado antes de la última importación, o null si no hay. */
+    /** Guarda un respaldo y borra todos los datos (si el respaldo falla, no se borra nada). */
+    public void borrarTodo() throws IOException {
+        if (errorGrave) throw new IOException("Los datos actuales no se pudieron leer.");
+        CopiaDatos.guardarRespaldo(datos, carpetaRespaldos());
+        datos.borrarTodo();
+        cambiaron();
+    }
+
+    /** El respaldo guardado antes de la última importación o borrado, o null si no hay. */
     public Path ultimoRespaldo() throws IOException {
         return CopiaDatos.ultimoRespaldo(carpetaRespaldos());
     }

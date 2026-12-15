@@ -44,7 +44,12 @@ Las dos versiones guardan sus datos por separado. Para pasarlos de una a otra se
    - **Reemplazar todo**: los datos quedan exactamente iguales a los de la copia.
 
 Antes de importar se guarda automáticamente un respaldo (se conservan los 10 últimos) y
-**Deshacer la última importación** vuelve a como estaban los datos.
+**Recuperar respaldo** («Recuperar el último respaldo» en el celular) vuelve a como estaban los datos.
+
+### Borrar todos los datos
+En el computador, **Borrar todos los datos** está al pie del menú lateral; en el celular, en el menú ⋮.
+Pide escribir BORRAR para confirmar, guarda antes un respaldo (se recupera con «Recuperar respaldo»)
+y deja solo las categorías por defecto. Solo borra los datos del equipo donde lo usas.
 
 Limitaciones: si una misma tarjeta o meta ya tenía saldos distintos en cada equipo antes de usar esta función,
 se conserva el del equipo que importa; si un mes tiene estimado en los dos equipos, se conserva el del que importa;

@@ -129,4 +129,15 @@ public class DatosFinanzas {
         facturas.clear(); facturas.putAll(otros.facturas);
         eliminados.clear(); eliminados.addAll(otros.eliminados);
     }
+
+    /**
+     * Borra todos los datos y deja solo las categorías por defecto, como en una instalación nueva.
+     * También olvida lo eliminado antes, para que al importar después una copia (por ejemplo, del celular)
+     * sus datos entren completos.
+     */
+    public void borrarTodo() {
+        DatosFinanzas vacio = new DatosFinanzas();
+        vacio.cargarCategoriasPorDefecto();
+        reemplazarCon(vacio);
+    }
 }
