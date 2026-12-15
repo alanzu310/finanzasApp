@@ -181,14 +181,13 @@ public class VentanaPrincipal extends JFrame {
             Dialogos.aviso(this, "No se pudo leer la copia: " + e.getMessage());
             return;
         }
-        String[] opciones = {"Combinar con mis datos", "Reemplazar todo", "Cancelar"};
-        int eleccion = JOptionPane.showOptionDialog(this,
+        int eleccion = Dialogos.elegir(this, "Importar copia",
                 "¿Qué quieres hacer con los datos de la copia?\n\n"
                         + "• Combinar: agrega lo que no tengas aquí y conserva todo lo que ya tienes.\n"
                         + "• Reemplazar todo: tus datos actuales quedan iguales a los de la copia.\n\n"
-                        + "En los dos casos se guarda antes un respaldo de tus datos actuales\n"
+                        + "En los dos casos se guarda antes un respaldo de tus datos actuales "
                         + "y puedes volver atrás con «Deshacer importación» (al pie del menú lateral).",
-                "Importar copia", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opciones, opciones[0]);
+                "Combinar con mis datos", "Reemplazar todo");
         if (eleccion != 0 && eleccion != 1) return;
         try {
             CopiaDatos.guardarRespaldo(datos, carpetaRespaldos());

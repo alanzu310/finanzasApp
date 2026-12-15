@@ -328,8 +328,10 @@ public class PanelTarjetas extends PanelBase {
         }
         JTable tabla = Componentes.estilizar(new JTable(modelo));
         tabla.getColumnModel().getColumn(2).setCellRenderer(new Componentes.CeldaMonto());
-        tabla.getColumnModel().getColumn(1).setPreferredWidth(220);
-        tabla.getColumnModel().getColumn(3).setPreferredWidth(220);
+        tabla.getColumnModel().getColumn(0).setPreferredWidth(110);
+        tabla.getColumnModel().getColumn(1).setPreferredWidth(200);
+        tabla.getColumnModel().getColumn(2).setPreferredWidth(100);
+        tabla.getColumnModel().getColumn(3).setPreferredWidth(300);
         tabla.setToolTipText("Doble clic en una compra para ver su factura");
         tabla.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
@@ -341,11 +343,18 @@ public class PanelTarjetas extends PanelBase {
             }
         });
         JScrollPane scroll = Componentes.enTarjeta(tabla);
-        scroll.setPreferredSize(new Dimension(680, 260));
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        scroll.setPreferredSize(new Dimension(760, Math.min(60 + 38 * compras.size(), 320)));
+        JPanel panel = new JPanel(new BorderLayout(0, 12));
+        panel.setOpaque(false);
         panel.add(scroll, BorderLayout.CENTER);
-        panel.add(new JLabel(compras.size() + " compra(s)  ·  Total: " + Formato.dinero(total)), BorderLayout.SOUTH);
-        JOptionPane.showMessageDialog(this, panel, "Gastos de " + t.getNombre(), JOptionPane.PLAIN_MESSAGE);
+        Estilo.Caja resumen = new Estilo.Caja(new BorderLayout(), Estilo.DETALLE, null, 16, 14);
+        resumen.add(Estilo.etiqueta(compras.size() + (compras.size() == 1 ? " compra" : " compras")
+                + "  ·  doble clic en una compra para ver su factura", Font.PLAIN, 13f, Estilo.TEXTO_SUAVE), BorderLayout.WEST);
+        resumen.add(Estilo.etiqueta("Total " + Formato.dinero(total), Font.BOLD, 18f, Estilo.GASTO), BorderLayout.EAST);
+        panel.add(resumen, BorderLayout.SOUTH);
+        new Dialogos.Ventana(this, "Gastos de " + t.getNombre()).tipo(Dialogos.Tipo.FACTURA)
+                .subtitulo("Saldo actual " + Formato.dinero(t.getSaldo()))
+                .cuerpo(panel).boton("Cerrar", Dialogos.Boton.PRIMARIO).mostrar();
     }
 
     private void mostrarAnalisis() {
@@ -358,8 +367,8 @@ public class PanelTarjetas extends PanelBase {
     private void eliminarElegida() {
         Tarjeta t = tarjetaElegida();
         if (t == null) return;
-        if (!Dialogos.confirmar(this, "Eliminar tarjeta", "¿Eliminar la tarjeta «" + t.getNombre()
-                + "» con sus compras y pagos registrados?")) return;
+        if (!Dialogos.confirmarBorrado(this, "Eliminar tarjeta", "¿Eliminar la tarjeta «" + t.getNombre()
+                + "» con sus compras y pagos registrados?", "Eliminar tarjeta")) return;
         datos.eliminarTarjeta(t);
         elegida = null;
         alCambiarDatos.run();
