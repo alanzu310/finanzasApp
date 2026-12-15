@@ -154,6 +154,27 @@ public final class Estilo {
         }
     }
 
+    // ---------- Logo de la aplicación ----------
+
+    private static final int[] TAMANOS_LOGO = {16, 24, 32, 48, 64, 128, 256};
+
+    /** El logo en todos sus tamaños, para la ventana y la barra de tareas (vacío si no se encuentra). */
+    public static java.util.List<Image> logos() {
+        java.util.List<Image> imagenes = new java.util.ArrayList<>();
+        for (int t : TAMANOS_LOGO) {
+            java.net.URL url = Estilo.class.getResource("/finanzas/icono/icono-" + t + ".png");
+            if (url != null) imagenes.add(new ImageIcon(url).getImage());
+        }
+        return imagenes;
+    }
+
+    /** El logo a 'tamano' píxeles, o null si no se encuentra. */
+    public static Icon logo(int tamano) {
+        java.net.URL url = Estilo.class.getResource("/finanzas/icono/icono-" + (tamano <= 64 ? 64 : 256) + ".png");
+        if (url == null) return null;
+        return new ImageIcon(new ImageIcon(url).getImage().getScaledInstance(tamano, tamano, Image.SCALE_SMOOTH));
+    }
+
     /** Ícono de trazo dibujado en una cuadrícula de 24×24 y mostrado al tamaño pedido. */
     public static Icon icono(int tamano, float grosor, Consumer<Path2D> trazos) {
         Path2D camino = new Path2D.Float();

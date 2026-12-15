@@ -44,6 +44,14 @@ public class VentanaPrincipal extends JFrame {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1200, 760);
         setMinimumSize(new Dimension(980, 600));
+        List<java.awt.Image> logos = Estilo.logos();
+        if (!logos.isEmpty()) {
+            setIconImages(logos);   // ícono de la ventana y de la barra de tareas
+            if (java.awt.Taskbar.isTaskbarSupported()
+                    && java.awt.Taskbar.getTaskbar().isSupported(java.awt.Taskbar.Feature.ICON_IMAGE)) {
+                java.awt.Taskbar.getTaskbar().setIconImage(logos.get(logos.size() - 1));   // Dock de macOS
+            }
+        }
         setLocationRelativeTo(null);
 
         Runnable alCambiarDatos = this::guardarYRefrescar;
@@ -80,8 +88,10 @@ public class VentanaPrincipal extends JFrame {
         menu.setBackground(Estilo.AZUL);
         menu.setBorder(BorderFactory.createEmptyBorder(28, 16, 20, 16));
         menu.setPreferredSize(new Dimension(220, 0));
-        JLabel nombre = Estilo.etiqueta("Mis Finanzas", Font.BOLD, 22f, Color.WHITE);
-        nombre.setBorder(BorderFactory.createEmptyBorder(0, 10, 24, 0));
+        JLabel nombre = Estilo.etiqueta("Mis Finanzas", Font.BOLD, 20f, Color.WHITE);
+        nombre.setIcon(Estilo.logo(34));
+        nombre.setIconTextGap(10);
+        nombre.setBorder(BorderFactory.createEmptyBorder(0, 6, 24, 0));
         menu.add(nombre);
     }
 

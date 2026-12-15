@@ -9,7 +9,7 @@ Permite registrar ingresos y gastos con categorías propias, buscar por mes y d�
 
 | Carpeta | Contenido | Cómo abrirlo |
 |---|---|---|
-| [`escritorio/`](escritorio/) | Versión de escritorio (Java 17+, Swing, sin dependencias) | VS Code o `java -cp out finanzas.Main` |
+| [`escritorio/`](escritorio/) | Versión de escritorio (Java 17+, Swing, sin dependencias) | VS Code, o instalarla con `escritorio\empaquetado\instalar-windows.bat` |
 | [`android/`](android/) | Versión móvil (Android 8.0+) | Android Studio → *Open* |
 
 Cada carpeta tiene su propio `README.md` con instrucciones de compilación y ejecución.
