@@ -65,30 +65,35 @@ Regla de dependencias: `vista` → `servicio` / `datos` → `modelo`. Las capas 
 # Compilar
 javac -encoding UTF-8 -d out (Get-ChildItem -Recurse src\main\java -Filter *.java).FullName
 
-# Ejecutar
-java -cp out finanzas.Main
+# Ejecutar (src\main\resources tiene el logo de la ventana)
+java -cp "out;src\main\resources" finanzas.Main
 
 # Pruebas
 javac -encoding UTF-8 -cp out -d outtest src\test\java\finanzas\PruebasLogica.java
 java -cp "out;outtest" finanzas.PruebasLogica
 ```
 
-En Linux/macOS: `javac -encoding UTF-8 -d out $(find src/main/java -name "*.java")` y `java -cp out finanzas.Main`
-(el separador del classpath de las pruebas es `:`).
+En Linux/macOS: `javac -encoding UTF-8 -d out $(find src/main/java -name "*.java")` y
+`java -cp out:src/main/resources finanzas.Main` (en el classpath el separador es `:`).
 
 ## Visual Studio Code
 
 Abre la carpeta del proyecto con *Archivo → Abrir carpeta*. Con la extensión **Extension Pack for Java**
 detecta el proyecto por el `pom.xml`. Abre `Main.java` y pulsa **Run** (o F5).
 
-## Crear el ejecutable
+## Instalar en tu computador (con el logo como ícono)
 
-```powershell
-javac -encoding UTF-8 -d out (Get-ChildItem -Recurse src\main\java -Filter *.java).FullName
-mkdir dist
-jar cfe dist\MisFinanzas.jar finanzas.Main -C out .
-java -jar dist\MisFinanzas.jar
-jpackage --type app-image --name MisFinanzas --input dist --main-jar MisFinanzas.jar --main-class finanzas.Main --dest salida
-```
+Necesitas un **JDK 17 o superior** (trae `javac`, `jar` y `jpackage`). El logo está en
+`src/main/resources/finanzas/icono/` (ventana y barra de tareas) y en `empaquetado/` (`icono.ico` para
+Windows, `icono.png` para Linux).
 
-Con Maven instalado, `mvn package` genera `target/MisFinanzas.jar`.
+- **Windows:** doble clic en `empaquetado\instalar-windows.bat`. Compila, crea la aplicación con su ícono
+  (`Mis Finanzas.exe`, con Java incluido), la copia a `%LOCALAPPDATA%\Programs\Mis Finanzas` y crea accesos
+  directos en el escritorio y en el menú Inicio. No necesita permisos de administrador ni WiX.
+- **Linux:** `bash empaquetado/instalar-linux.sh` instala en `~/.local/opt/mis-finanzas` y agrega
+  «Mis Finanzas» al menú de aplicaciones.
+
+Para actualizar a una versión nueva, vuelve a ejecutar el mismo script. Tus datos están en `~/.finanzas/`
+y no se tocan.
+
+Con Maven instalado, `mvn package` genera `target/MisFinanzas.jar` (incluye el logo).
