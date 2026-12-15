@@ -60,6 +60,21 @@ public final class Dialogos {
     }
 
     /**
+     * Confirmación fuerte para algo que no se puede deshacer fácilmente: el botón rojo solo se activa
+     * cuando se escribe 'palabra' (sin importar mayúsculas).
+     */
+    public static boolean confirmarEscribiendo(Component padre, String titulo, String mensaje, String palabra,
+                                               String accion) {
+        JTextField campo = Componentes.campo(22);
+        JPanel cuerpo = new JPanel(new BorderLayout(0, 14));
+        cuerpo.setOpaque(false);
+        cuerpo.add(texto(mensaje), BorderLayout.NORTH);
+        cuerpo.add(Componentes.conEtiqueta("Escribe " + palabra + " para confirmar", campo), BorderLayout.CENTER);
+        return new Ventana(padre, titulo).tipo(Tipo.PELIGRO).cuerpo(cuerpo).foco(campo).exigir(campo, palabra)
+                .boton("Cancelar", Boton.SECUNDARIO).boton(accion, Boton.PELIGRO).mostrar() == 1;
+    }
+
+    /**
      * Varias opciones: la primera es la principal y se muestra a la derecha; «Cancelar» se añade al final.
      *
      * @return el índice de la opción elegida en 'opciones', o -1 si se canceló
@@ -146,6 +161,8 @@ public final class Dialogos {
         private String subtitulo;
         private Tipo tipo;
         private JComponent cuerpo, foco;
+        private JTextField exigido;
+        private String palabraExigida;
         private final List<String> textos = new ArrayList<>();
         private final List<Boton> clases = new ArrayList<>();
         private JDialog dialogo;
@@ -161,6 +178,9 @@ public final class Dialogos {
         public Ventana mensaje(String m) { cuerpo = texto(m); return this; }
         public Ventana cuerpo(JComponent c) { cuerpo = c; return this; }
         public Ventana foco(JComponent c) { foco = c; return this; }
+
+        /** Los botones que no son secundarios quedan desactivados hasta que 'campo' contenga 'palabra'. */
+        public Ventana exigir(JTextField campo, String palabra) { exigido = campo; palabraExigida = palabra; return this; }
 
         /** Añade un botón al pie (de izquierda a derecha). El primero PRIMARIO o PELIGRO responde a Enter. */
         public Ventana boton(String texto, Boton clase) {
@@ -211,6 +231,25 @@ public final class Dialogos {
                 pie.add(b);
             }
             raiz.add(pie, BorderLayout.SOUTH);
+            if (exigido != null) {
+                List<Estilo.BotonPlano> bloqueados = new ArrayList<>();
+                for (int i = 0; i < clases.size(); i++)
+                    if (clases.get(i) != Boton.SECUNDARIO) bloqueados.add((Estilo.BotonPlano) pie.getComponent(i));
+                Runnable revisar = () -> {
+                    boolean ok = exigido.getText().trim().equalsIgnoreCase(palabraExigida);
+                    for (Estilo.BotonPlano b : bloqueados) {
+                        b.setEnabled(ok);
+                        b.setFondo(ok ? ROJO : new Color(0xF2B8B2));
+                        b.setCursor(Cursor.getPredefinedCursor(ok ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+                    }
+                };
+                exigido.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                    @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { revisar.run(); }
+                    @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { revisar.run(); }
+                    @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { revisar.run(); }
+                });
+                revisar.run();
+            }
             dialogo.setContentPane(raiz);
             if (porDefecto != null) dialogo.getRootPane().setDefaultButton(porDefecto);
 

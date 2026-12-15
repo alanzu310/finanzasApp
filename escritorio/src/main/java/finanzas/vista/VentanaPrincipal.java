@@ -117,16 +117,23 @@ public class VentanaPrincipal extends JFrame {
         menu.add(Box.createVerticalStrut(10));
         Estilo.BotonPlano exportar = botonMenu("Exportar copia", null, 13f);
         Estilo.BotonPlano importar = botonMenu("Importar copia", null, 13f);
-        Estilo.BotonPlano deshacer = botonMenu("Deshacer importación", null, 13f);
+        Estilo.BotonPlano deshacer = botonMenu("Recuperar respaldo", null, 13f);
+        Estilo.BotonPlano borrar = botonMenu("Borrar todos los datos", null, 13f);
+        borrar.setForeground(new Color(0xFCA5A5));
+        borrar.setFondoHover(new Color(0xB4, 0x23, 0x18, 90));
         exportar.setToolTipText("Guarda un .zip con tus datos para pasarlos al celular u otro equipo");
         importar.setToolTipText("Abre una copia (por ejemplo, del celular) para combinarla o reemplazar tus datos");
-        deshacer.setToolTipText("Vuelve a como estaban tus datos antes de la última importación");
+        deshacer.setToolTipText("Vuelve a como estaban tus datos antes de la última importación o borrado");
+        borrar.setToolTipText("Elimina todos tus datos de este equipo (antes se guarda un respaldo)");
         exportar.addActionListener(e -> exportarCopia());
         importar.addActionListener(e -> importarCopia());
         deshacer.addActionListener(e -> deshacerImportacion());
+        borrar.addActionListener(e -> borrarTodo());
         menu.add(exportar);
         menu.add(importar);
         menu.add(deshacer);
+        menu.add(Box.createVerticalStrut(6));
+        menu.add(borrar);
     }
 
     /** Muestra una sección y marca su botón como activo. */
@@ -186,7 +193,7 @@ public class VentanaPrincipal extends JFrame {
                         + "• Combinar: agrega lo que no tengas aquí y conserva todo lo que ya tienes.\n"
                         + "• Reemplazar todo: tus datos actuales quedan iguales a los de la copia.\n\n"
                         + "En los dos casos se guarda antes un respaldo de tus datos actuales "
-                        + "y puedes volver atrás con «Deshacer importación» (al pie del menú lateral).",
+                        + "y puedes volver atrás con «Recuperar respaldo» (al pie del menú lateral).",
                 "Combinar con mis datos", "Reemplazar todo");
         if (eleccion != 0 && eleccion != 1) return;
         try {
@@ -212,7 +219,8 @@ public class VentanaPrincipal extends JFrame {
         try {
             respaldo = CopiaDatos.ultimoRespaldo(carpetaRespaldos());
             if (respaldo == null) {
-                Dialogos.info(this, "Deshacer importación", "No hay importaciones que deshacer.");
+                Dialogos.info(this, "Recuperar respaldo",
+                        "No hay respaldos. Se guarda uno automáticamente antes de importar una copia o de borrar todos los datos.");
                 return;
             }
             anteriores = CopiaDatos.leer(respaldo);
@@ -220,17 +228,37 @@ public class VentanaPrincipal extends JFrame {
             Dialogos.aviso(this, "No se pudo leer el respaldo: " + e.getMessage());
             return;
         }
-        if (!Dialogos.confirmar(this, "Deshacer importación",
-                "Tus datos volverán a como estaban antes de la última importación.\n"
-                        + "Lo que hayas registrado después de importar también se perderá. ¿Continuar?")) return;
+        if (!Dialogos.confirmar(this, "Recuperar respaldo",
+                "Tus datos volverán a como estaban antes de la última importación o borrado.\n"
+                        + "Lo que hayas registrado después también se perderá. ¿Continuar?")) return;
         datos.reemplazarCon(anteriores);
         guardarYRefrescar();
         try {
-            Files.deleteIfExists(respaldo);   // así, si se repite, se deshace la importación anterior
+            Files.deleteIfExists(respaldo);   // así, si se repite, se recupera el respaldo anterior
         } catch (IOException ignorado) {
             // si no se puede borrar, no pasa nada: solo quedará disponible otra vez
         }
-        Dialogos.info(this, "Deshacer importación", "Listo: tus datos volvieron a como estaban antes de importar.");
+        Dialogos.info(this, "Recuperar respaldo", "Listo: tus datos volvieron a como estaban en el respaldo.");
+    }
+
+    private void borrarTodo() {
+        if (!Dialogos.confirmarEscribiendo(this, "Borrar todos los datos",
+                "Se eliminarán de este equipo todos tus movimientos, facturas, estimados, metas de ahorro y "
+                        + "tarjetas de crédito. Las categorías vuelven a las de por defecto.\n\n"
+                        + "Antes se guarda un respaldo, así que puedes recuperarlos con «Recuperar respaldo». "
+                        + "Los datos del celular no se tocan.",
+                "BORRAR", "Borrar todo")) return;
+        try {
+            CopiaDatos.guardarRespaldo(datos, carpetaRespaldos());
+        } catch (IOException e) {
+            Dialogos.aviso(this, "No se borró nada porque no se pudo guardar el respaldo: " + e.getMessage());
+            return;
+        }
+        datos.borrarTodo();
+        guardarYRefrescar();
+        mostrar("Inicio");
+        Dialogos.info(this, "Datos borrados",
+                "Se borraron todos tus datos. Si fue un error, usa «Recuperar respaldo» al pie del menú lateral.");
     }
 
     /** Se ejecuta cada vez que un panel modifica los datos. */
